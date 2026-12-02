@@ -1,0 +1,1756 @@
+import { useState } from "react";
+
+type View =
+  | "home"
+  | "order"
+  | "philosophy"
+  | "archives"
+  | "legacy"
+  | "membership"
+  | "login"
+  | "register"
+  | "dashboard";
+
+type DashboardView = "overview" | "community" | "archives" | "circles" | "events" | "admin";
+
+const principles = [
+  [
+    "01",
+    "Knowledge Over Ignorance",
+    "The examined life is the first threshold. We pursue evidence, history, and difficult ideas without fear.",
+  ],
+  [
+    "02",
+    "Freedom Over Blind Obedience",
+    "No doctrine is beyond question. Sovereignty of mind is the foundation of an enlightened society.",
+  ],
+  [
+    "03",
+    "Discipline Over Weakness",
+    "Freedom without mastery is merely impulse. Practice transforms intention into lasting power.",
+  ],
+  [
+    "04",
+    "Equality of Intellect & Opportunity",
+    "Rank is earned through contribution and integrity, never inherited through circumstance.",
+  ],
+  [
+    "05",
+    "Independent Thought",
+    "Illumination begins when borrowed certainty ends and the individual learns to see clearly.",
+  ],
+];
+
+const archiveItems = [
+  {
+    code: "MS · 1776",
+    title: "On the Perfectibility of Mind",
+    author: "A. Weishaupt",
+    tag: "Enlightenment",
+  },
+  {
+    code: "VOL · VII",
+    title: "The Morning Star Codex",
+    author: "Anonymous",
+    tag: "Luciferian Studies",
+  },
+  {
+    code: "ARC · 041",
+    title: "Geometry of the Heavens",
+    author: "M. Ficino",
+    tag: "Ancient Philosophy",
+  },
+  {
+    code: "FOL · 1892",
+    title: "The Serpent & the Lantern",
+    author: "E. V. Marlowe",
+    tag: "Symbolism",
+  },
+];
+
+const tiers = [
+  {
+    name: "The Seeker",
+    price: "$13.33",
+    mark: "I",
+    copy: "For those approaching the first threshold.",
+    benefits: ["Curated reading room", "Public colloquia", "Monthly dispatch"],
+  },
+  {
+    name: "The Initiate",
+    price: "$49.99",
+    mark: "III",
+    copy: "For minds prepared to enter the discourse.",
+    benefits: ["Full archive access", "Private discussions", "Quarterly salons"],
+  },
+  {
+    name: "The Inner Circle",
+    price: "$149.99",
+    mark: "VII",
+    copy: "The highest chamber of the living order.",
+    benefits: ["Restricted manuscripts", "Council gatherings", "Personal archivist"],
+    featured: true,
+  },
+];
+
+const ranks = [
+  ["I", "The Outsider", "Observes from beyond the threshold."],
+  ["II", "The Seeker", "Begins the pursuit of hidden knowledge."],
+  ["III", "The Initiate", "Enters the formal study of the Order."],
+  ["IV", "The Adept", "Demonstrates mastery and discipline."],
+  ["V", "The Enlightened", "Guides discourse and new initiates."],
+  ["VI", "The Keeper", "Preserves the Circle’s living archives."],
+  ["VII", "The Eternal", "Steward of tradition and the future."],
+];
+
+const legacyMembers = [
+  {
+    name: "Alexander Voss",
+    rank: "The Eternal",
+    profession: "International Investment Magnate",
+    country: "Switzerland",
+    city: "Zürich",
+    joined: "2008",
+    id: "OLA–0088–VII",
+    company: "Voss Meridian Group",
+    founded: "2011",
+    valuation: "$18.4B",
+    summary:
+      "Founded a fictional multinational investment group with interests across four continents.",
+    philosophy: "Clarity is the rarest form of wealth; acquire it before all else.",
+  },
+  {
+    name: "Sebastian Blackwood",
+    rank: "The Keeper",
+    profession: "Real Estate Developer",
+    country: "United Kingdom",
+    city: "London",
+    joined: "2010",
+    id: "OLA–0142–VI",
+    company: "Blackwood & Vale",
+    founded: "2012",
+    valuation: "$9.7B",
+    summary: "Developed landmark fictional residential and commercial properties across Europe.",
+    philosophy: "A building is an argument made permanent in stone.",
+  },
+  {
+    name: "Dominic Laurent",
+    rank: "The Enlightened",
+    profession: "Technology Entrepreneur",
+    country: "France",
+    city: "Paris",
+    joined: "2013",
+    id: "OLA–0291–V",
+    company: "Lumen Neural Systems",
+    founded: "2014",
+    valuation: "$12.1B",
+    summary: "Built a fictional artificial intelligence company focused on scientific discovery.",
+    philosophy: "The future belongs to those willing to interrogate the impossible.",
+  },
+  {
+    name: "Victoria Ashford",
+    rank: "The Keeper",
+    profession: "Luxury Brand Executive",
+    country: "United States",
+    city: "New York",
+    joined: "2009",
+    id: "OLA–0107–VI",
+    company: "Maison Ashford",
+    founded: "2010",
+    valuation: "$6.8B",
+    summary: "Established an internationally recognized fictional fashion and luxury house.",
+    philosophy: "Taste is discipline made visible.",
+  },
+  {
+    name: "Marcus Sterling",
+    rank: "The Eternal",
+    profession: "Financial Strategist",
+    country: "United Arab Emirates",
+    city: "Dubai",
+    joined: "2007",
+    id: "OLA–0063–VII",
+    company: "Sterling Arc Advisory",
+    founded: "2009",
+    valuation: "$14.2B",
+    summary: "Established a fictional international consultancy advising visionary institutions.",
+    philosophy: "Risk is not danger. It is information awaiting interpretation.",
+  },
+  {
+    name: "Isabella Moretti",
+    rank: "The Enlightened",
+    profession: "Architect & Property Investor",
+    country: "Italy",
+    city: "Florence",
+    joined: "2012",
+    id: "OLA–0254–V",
+    company: "Moretti Atelier",
+    founded: "2013",
+    valuation: "$4.9B",
+    summary:
+      "Designed fictional architectural developments and private estates across the Mediterranean.",
+    philosophy: "We shape space, and in return space shapes our ambition.",
+  },
+  {
+    name: "Adrian Cross",
+    rank: "The Adept",
+    profession: "Media Entrepreneur",
+    country: "Canada",
+    city: "Vancouver",
+    joined: "2017",
+    id: "OLA–0521–IV",
+    company: "Cross Meridian Studios",
+    founded: "2018",
+    valuation: "$3.6B",
+    summary: "Founded a fictional international production company devoted to independent voices.",
+    philosophy: "Narrative is the architecture of collective memory.",
+  },
+  {
+    name: "Nathaniel Crowe",
+    rank: "The Keeper",
+    profession: "Industrial Entrepreneur",
+    country: "Germany",
+    city: "Berlin",
+    joined: "2006",
+    id: "OLA–0041–VI",
+    company: "Crowe Industrial Werke",
+    founded: "2008",
+    valuation: "$11.5B",
+    summary: "Built a fictional engineering and advanced manufacturing enterprise.",
+    philosophy: "Precision is respect—for material, for time, and for consequence.",
+  },
+];
+
+const legacyVehicles = [
+  [
+    "Rolls-Royce Phantom",
+    "Alexander Voss",
+    "2024",
+    "A bespoke midnight commission defined by silence and restraint.",
+  ],
+  [
+    "Mercedes-Maybach S-Class",
+    "Sebastian Blackwood",
+    "2025",
+    "A private saloon appointed in charcoal leather and pale oak.",
+  ],
+  [
+    "Bentley Continental GT",
+    "Dominic Laurent",
+    "2024",
+    "Grand touring craftsmanship finished in deep burgundy.",
+  ],
+  [
+    "Lamborghini Revuelto",
+    "Victoria Ashford",
+    "2025",
+    "A sculptural hybrid commissioned to mirror a couture silhouette.",
+  ],
+  [
+    "Ferrari SF90",
+    "Marcus Sterling",
+    "2023",
+    "Performance engineering selected for its uncompromising focus.",
+  ],
+  [
+    "Porsche 911 Turbo S",
+    "Isabella Moretti",
+    "2024",
+    "A precise daily study in proportion and enduring design.",
+  ],
+  [
+    "Range Rover SV",
+    "Adrian Cross",
+    "2025",
+    "A discreet long-distance retreat for remote productions.",
+  ],
+  [
+    "Bugatti Chiron",
+    "Nathaniel Crowe",
+    "2022",
+    "A mechanical landmark held as an example of industrial artistry.",
+  ],
+];
+
+const legacyProperties = [
+  [
+    "Aurum Alpine House",
+    "Alexander Voss",
+    "Zürich, Switzerland",
+    "Glass alpine estate",
+    "7 bedrooms",
+    "$42M",
+  ],
+  [
+    "No. XVII Belgrave",
+    "Sebastian Blackwood",
+    "London, United Kingdom",
+    "Georgian townhouse",
+    "6 bedrooms",
+    "$31M",
+  ],
+  [
+    "L’Observatoire",
+    "Dominic Laurent",
+    "Paris, France",
+    "Contemporary penthouse",
+    "4 bedrooms",
+    "$24M",
+  ],
+  [
+    "Ashford House",
+    "Victoria Ashford",
+    "Malibu, United States",
+    "Brutalist coastal villa",
+    "8 bedrooms",
+    "$38M",
+  ],
+  ["The Meridian", "Marcus Sterling", "Dubai, UAE", "Waterfront residence", "9 bedrooms", "$51M"],
+  [
+    "Villa Ombra",
+    "Isabella Moretti",
+    "Florence, Italy",
+    "Restored stone palazzo",
+    "10 bedrooms",
+    "$29M",
+  ],
+  [
+    "Cedar Glass Compound",
+    "Adrian Cross",
+    "Vancouver, Canada",
+    "Forest modernist estate",
+    "6 bedrooms",
+    "$18M",
+  ],
+  [
+    "Werkhaus 41",
+    "Nathaniel Crowe",
+    "Berlin, Germany",
+    "Industrial loft residence",
+    "5 bedrooms",
+    "$16M",
+  ],
+];
+
+function Emblem({ small = false }: { small?: boolean }) {
+  return (
+    <svg
+      className={small ? "emblem small" : "emblem"}
+      viewBox="0 0 120 120"
+      aria-label="Ordo Lucis Aeternae emblem"
+    >
+      <circle cx="60" cy="60" r="55" fill="none" stroke="currentColor" strokeWidth="1" />
+      <circle
+        cx="60"
+        cy="60"
+        r="48"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth=".4"
+        strokeDasharray="2 3"
+      />
+      <path
+        d="M60 15 70 43 100 36 79 59 98 83 68 77 60 107 52 77 22 83 41 59 20 36 50 43Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
+      <path
+        d="M34 58 Q60 35 86 58 Q60 82 34 58Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle cx="60" cy="58" r="8" fill="currentColor" />
+      <circle cx="57" cy="55" r="2" fill="#080808" />
+      <path
+        d="M70 86c12 1 15 10 7 14-6 3-13-2-9-7 3-4 10-2 8 2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="brand">
+      <Emblem small />
+      {!compact && (
+        <div>
+          <strong>The Luciferian Circle</strong>
+          <span>Ordo Lucis Aeternae</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Header({ view, go }: { view: View; go: (v: View) => void }) {
+  const [open, setOpen] = useState(false);
+  const links: [View, string][] = [
+    ["home", "Home"],
+    ["order", "The Order"],
+    ["philosophy", "Philosophy"],
+    ["archives", "The Archives"],
+    ["legacy", "The Legacy"],
+    ["membership", "Membership"],
+  ];
+  return (
+    <header className="topbar">
+      <button className="brand-button" onClick={() => go("home")}>
+        <Brand />
+      </button>
+      <nav className={open ? "nav open" : "nav"}>
+        {links.map(([key, label]) => (
+          <button
+            className={view === key ? "active" : ""}
+            onClick={() => {
+              go(key);
+              setOpen(false);
+            }}
+            key={key}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      <button className="login-link" onClick={() => go("login")}>
+        Member login <span>↗</span>
+      </button>
+      <button className="menu" onClick={() => setOpen(!open)} aria-label="Open menu">
+        <i />
+        <i />
+      </button>
+    </header>
+  );
+}
+
+function SectionTitle({ eyebrow, title, copy }: { eyebrow: string; title: string; copy?: string }) {
+  return (
+    <div className="section-title">
+      <span className="eyebrow">{eyebrow}</span>
+      <h2>{title}</h2>
+      {copy && <p>{copy}</p>}
+    </div>
+  );
+}
+
+function Button({
+  children,
+  ghost = false,
+  onClick,
+}: {
+  children: React.ReactNode;
+  ghost?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button onClick={onClick} className={ghost ? "button ghost" : "button"}>
+      {children}
+      <span>↗</span>
+    </button>
+  );
+}
+
+function Home({ go }: { go: (v: View) => void }) {
+  return (
+    <>
+      <section className="hero">
+        <div className="hero-bg" />
+        <div className="particles">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+        <div className="hero-content">
+          <div className="hero-emblem">
+            <Emblem />
+          </div>
+          <span className="eyebrow">Ordo Lucis Aeternae · Est. MDCCLXXVI</span>
+          <h1>
+            The world belongs to
+            <br />
+            those who <em>seek the truth.</em>
+          </h1>
+          <p>
+            Beyond the ordinary lies a world of knowledge, independent thought and enlightenment.
+            Enter a society built for those who question.
+          </p>
+          <div className="hero-actions">
+            <Button onClick={() => go("membership")}>Apply for membership</Button>
+            <Button ghost onClick={() => go("order")}>
+              Discover the order
+            </Button>
+          </div>
+        </div>
+        <div className="scroll-mark">
+          <span>Scroll to descend</span>
+          <i />
+        </div>
+        <div className="hero-index">
+          01 <span>/</span> 07
+        </div>
+      </section>
+
+      <section className="manifesto section">
+        <div className="vertical-label">The pursuit of illumination</div>
+        <div className="manifesto-mark">“</div>
+        <div>
+          <span className="eyebrow">A covenant of reason</span>
+          <h2>
+            We do not worship darkness.
+            <br />
+            We enter it, so that we may <em>understand light.</em>
+          </h2>
+          <p>
+            The Luciferian Circle is a fictional modern philosophical society inspired by
+            Enlightenment ideals: reason over superstition, inquiry over obedience, and the
+            relentless refinement of the self.
+          </p>
+          <button className="text-link" onClick={() => go("philosophy")}>
+            Read our principles <span>→</span>
+          </button>
+        </div>
+      </section>
+
+      <section className="numbers">
+        {[
+          ["1776", "A historical point of departure"],
+          ["07", "Circles of enlightenment"],
+          ["∞", "The pursuit has no end"],
+        ].map(([n, l]) => (
+          <div key={l}>
+            <strong>{n}</strong>
+            <span>{l}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className="section preview-section">
+        <SectionTitle eyebrow="The five pillars" title="A discipline of the awakened mind." />
+        <div className="principle-preview">
+          {principles.slice(0, 3).map((p) => (
+            <article key={p[0]}>
+              <span>{p[0]}</span>
+              <h3>{p[1]}</h3>
+              <p>{p[2]}</p>
+            </article>
+          ))}
+        </div>
+        <Button ghost onClick={() => go("philosophy")}>
+          Explore the philosophy
+        </Button>
+      </section>
+
+      <section className="invitation">
+        <div className="invitation-ring">
+          <Emblem />
+        </div>
+        <span className="eyebrow">A private invitation</span>
+        <h2>
+          Not everyone is meant
+          <br />
+          to enter the Circle.
+        </h2>
+        <p>
+          Membership is reserved for those who demonstrate intellectual courage, disciplined
+          curiosity, and respect for the pursuit of truth.
+        </p>
+        <Button onClick={() => go("membership")}>Begin your application</Button>
+      </section>
+    </>
+  );
+}
+
+function OrderPage() {
+  return (
+    <main className="page">
+      <section className="page-hero order-hero">
+        <span className="eyebrow">History & mythology</span>
+        <h1>
+          An order born from
+          <br />
+          <em>reason and shadow.</em>
+        </h1>
+        <p>Where documented history ends, our fictional mythology begins.</p>
+      </section>
+      <section className="history-grid section">
+        <aside>
+          <span>Historical record</span>
+          <strong>
+            May 1<br />
+            1776
+          </strong>
+          <p>Ingolstadt, Bavaria</p>
+        </aside>
+        <div>
+          <SectionTitle eyebrow="The documented origin" title="The Bavarian Illuminati" />
+          <p className="lead">
+            Founded by professor of canon law Adam Weishaupt, the historical Order of the Illuminati
+            sought to advance Enlightenment principles and oppose superstition and abuses of power.
+          </p>
+          <p>
+            Its documented existence was brief. The group was prohibited by Bavarian edicts in the
+            1780s and dissolved. Modern conspiracy narratives are not supported by historical
+            evidence.
+          </p>
+          <div className="fact-note">
+            <b>Historical fact</b>
+            <span>
+              This account refers to the real Bavarian Illuminati and is distinguished from the
+              fictional society presented on this site.
+            </span>
+          </div>
+        </div>
+      </section>
+      <section className="fiction section">
+        <div className="sigil-field">
+          <Emblem />
+        </div>
+        <div>
+          <span className="eyebrow">The fictional lineage</span>
+          <h2>Ordo Lucis Aeternae</h2>
+          <p>
+            Our story imagines a philosophical lineage carried forward in secret: not a conspiracy
+            of control, but a covenant devoted to knowledge, self-command, and the illumination
+            symbolized by the morning star.
+          </p>
+          <p>
+            The eye represents perception. The seven-point star marks the stages of intellectual
+            ascent. The serpent signifies renewal—the courage to shed inherited certainty.
+          </p>
+        </div>
+      </section>
+      <section className="timeline section">
+        {[
+          ["1776", "The first light", "Weishaupt establishes the historical Order in Ingolstadt."],
+          ["1785", "The prohibition", "Bavarian edicts suppress secret societies."],
+          ["1892", "The imagined return", "The fictional Circle gathers its first modern council."],
+          ["2025", "The digital chapter", "A new archive opens to seekers across the world."],
+        ].map((x, i) => (
+          <article key={x[0]}>
+            <i>{String(i + 1).padStart(2, "0")}</i>
+            <strong>{x[0]}</strong>
+            <h3>{x[1]}</h3>
+            <p>{x[2]}</p>
+          </article>
+        ))}
+      </section>
+    </main>
+  );
+}
+
+function PhilosophyPage() {
+  return (
+    <main className="page">
+      <section className="page-hero centered">
+        <span className="eyebrow">The doctrine of inquiry</span>
+        <h1>
+          Five principles.
+          <br />
+          <em>One unending pursuit.</em>
+        </h1>
+        <p>Not commandments, but instruments for the disciplined mind.</p>
+      </section>
+      <section className="principles section">
+        {principles.map((p, i) => (
+          <article key={p[0]}>
+            <div className="principle-sigil">
+              <span>{["◈", "◇", "△", "○", "✦"][i]}</span>
+            </div>
+            <span className="eyebrow">{p[0]} · Founding principle</span>
+            <h2>{p[1]}</h2>
+            <p>{p[2]}</p>
+            <div className="card-line" />
+          </article>
+        ))}
+      </section>
+    </main>
+  );
+}
+
+function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
+  const [query, setQuery] = useState("");
+  const filtered = archiveItems.filter((x) => x.title.toLowerCase().includes(query.toLowerCase()));
+  return (
+    <main className={privateMode ? "archive-inner" : "page"}>
+      {!privateMode && (
+        <section className="page-hero archive-hero">
+          <span className="eyebrow">The private collection</span>
+          <h1>The Archives</h1>
+          <p>
+            Fragments of philosophy, history, and forbidden inquiry—preserved for the discerning
+            mind.
+          </p>
+        </section>
+      )}
+      <section className={privateMode ? "" : "section archive-section"}>
+        <div className="archive-tools">
+          <div>
+            <span className="eyebrow">
+              {privateMode ? "Restricted collection" : "Digital reading room"}
+            </span>
+            <h2>{privateMode ? "The Archives" : "Explore the collection"}</h2>
+          </div>
+          <label className="search">
+            <span>⌕</span>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search manuscripts"
+            />
+          </label>
+        </div>
+        <div className="filters">
+          <button className="active">All works</button>
+          <button>Philosophy</button>
+          <button>History</button>
+          <button>Symbolism</button>
+        </div>
+        <div className="archive-grid">
+          {filtered.map((book, i) => (
+            <article className="book-card" key={book.title}>
+              <div className={`book-cover cover-${i}`}>
+                <Emblem small />
+                <span>{book.code}</span>
+                <b>{book.title}</b>
+              </div>
+              <div>
+                <span className="eyebrow">{book.tag}</span>
+                <h3>{book.title}</h3>
+                <p>{book.author}</p>
+                <button>
+                  Preview text <span>→</span>
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function MembershipPage({ go }: { go: (v: View) => void }) {
+  const [selected, setSelected] = useState("The Initiate");
+  const [submitted, setSubmitted] = useState(false);
+  return (
+    <main className="page">
+      <section className="page-hero centered membership-hero">
+        <span className="eyebrow">Cross the threshold</span>
+        <h1>
+          Choose your
+          <br />
+          <em>place in the Circle.</em>
+        </h1>
+        <p>Every path begins with a deliberate first step.</p>
+      </section>
+      <section className="tiers section">
+        {tiers.map((tier) => (
+          <article className={tier.featured ? "featured" : ""} key={tier.name}>
+            {tier.featured && <span className="recommend">Council recommendation</span>}
+            <div className="tier-mark">{tier.mark}</div>
+            <span className="eyebrow">Circle {tier.mark}</span>
+            <h2>{tier.name}</h2>
+            <p>{tier.copy}</p>
+            <strong>
+              {tier.price}
+              <small> / month</small>
+            </strong>
+            <ul>
+              {tier.benefits.map((x) => (
+                <li key={x}>
+                  <span>◇</span>
+                  {x}
+                </li>
+              ))}
+            </ul>
+            <Button
+              ghost={!tier.featured}
+              onClick={() => {
+                setSelected(tier.name);
+                document.getElementById("application")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              Select this circle
+            </Button>
+          </article>
+        ))}
+      </section>
+      <section className="application section" id="application">
+        <div className="application-copy">
+          <span className="eyebrow">The first threshold</span>
+          <h2>Request admission.</h2>
+          <p>
+            Applications are reviewed by the membership council. Answer with candor and intention.
+          </p>
+          <div className="privacy-note">
+            <b>Confidential by tradition</b>
+            <span>
+              Your information is treated with discretion and used only for this fictional academic
+              experience.
+            </span>
+          </div>
+        </div>
+        {!submitted ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSubmitted(true);
+            }}
+          >
+            <div className="form-grid">
+              <label>
+                Full name
+                <input required placeholder="Your full name" />
+              </label>
+              <label>
+                Email address
+                <input required type="email" placeholder="name@example.com" />
+              </label>
+              <label>
+                Username
+                <input required placeholder="Choose a public name" />
+              </label>
+              <label>
+                Country
+                <select>
+                  <option>United States</option>
+                  <option>United Kingdom</option>
+                  <option>Germany</option>
+                  <option>Other</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              Personal introduction
+              <textarea placeholder="Tell the council what you seek..." rows={4} />
+            </label>
+            <label>
+              Membership selection
+              <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                {tiers.map((x) => (
+                  <option key={x.name}>{x.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input required type="checkbox" />
+              <span>
+                I accept the Society guidelines and understand this is a fictional academic project.
+              </span>
+            </label>
+            <Button>Submit application</Button>
+          </form>
+        ) : (
+          <div className="confirmation">
+            <Emblem />
+            <span className="eyebrow">Application received</span>
+            <h2>The Council will deliberate.</h2>
+            <p>
+              Your request for admission to {selected} has been recorded. No real payment has been
+              taken.
+            </p>
+            <div>
+              <span>Academic simulation</span>
+              <strong>Confirmed · $0.00</strong>
+            </div>
+            <Button onClick={() => go("login")}>Continue to member login</Button>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function AuthPage({ register = false, go }: { register?: boolean; go: (v: View) => void }) {
+  return (
+    <main className="auth-page">
+      <div className="auth-art">
+        <Brand />
+        <div>
+          <span className="eyebrow">The private threshold</span>
+          <h1>
+            Enter not as you were,
+            <br />
+            <em>but as you intend to become.</em>
+          </h1>
+        </div>
+        <span>Ordo Lucis Aeternae · MMXXV</span>
+      </div>
+      <div className="auth-panel">
+        <button className="auth-close" onClick={() => go("home")}>
+          Close ×
+        </button>
+        <div className="auth-form">
+          <Emblem small />
+          <span className="eyebrow">{register ? "Request your cipher" : "Member access"}</span>
+          <h2>{register ? "Create your account." : "Enter the Circle."}</h2>
+          <p>
+            {register
+              ? "Your identity within the Order begins here."
+              : "Present your credentials to continue."}
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              go("dashboard");
+            }}
+          >
+            {register && (
+              <>
+                <label>
+                  Full name
+                  <input required placeholder="Your full name" />
+                </label>
+                <label>
+                  Username
+                  <input required placeholder="Choose a username" />
+                </label>
+              </>
+            )}
+            <label>
+              Email address
+              <input required type="email" placeholder="member@circle.org" />
+            </label>
+            <label>
+              Password
+              <input required type="password" placeholder="••••••••••••" />
+            </label>
+            {register && (
+              <label>
+                Confirm password
+                <input required type="password" placeholder="••••••••••••" />
+              </label>
+            )}
+            {!register && (
+              <div className="form-options">
+                <label className="check">
+                  <input type="checkbox" />
+                  <span>Remember me</span>
+                </label>
+                <button type="button">Forgot password?</button>
+              </div>
+            )}
+            <Button>{register ? "Create account" : "Enter the Circle"}</Button>
+          </form>
+          <div className="auth-switch">
+            {register ? "Already initiated?" : "Not yet a member?"}{" "}
+            <button onClick={() => go(register ? "login" : "register")}>
+              {register ? "Sign in" : "Request admission"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Community() {
+  const posts = [
+    [
+      "AC",
+      "Aurelia Cassian",
+      "Keeper · VI",
+      "The ethics of forbidden knowledge",
+      "Can the pursuit of knowledge remain virtuous when its consequences cannot be predicted? I would value the Circle’s perspective.",
+      "Philosophy",
+      "42",
+    ],
+    [
+      "VM",
+      "Vesper Morrow",
+      "Enlightened · V",
+      "Symbolic parallels in the Prometheus myth",
+      "I have added a comparative reading of the morning star and Promethean fire to the archive notes.",
+      "Luciferian Studies",
+      "28",
+    ],
+    [
+      "TH",
+      "Theon Hale",
+      "Adept · IV",
+      "A field note from ancient Pergamon",
+      "Three architectural alignments suggest the sanctuary was designed around the winter solstice.",
+      "Ancient Civilizations",
+      "16",
+    ],
+  ];
+  return (
+    <div className="community">
+      <div className="dash-heading">
+        <div>
+          <span className="eyebrow">The agora</span>
+          <h1>Discussions</h1>
+        </div>
+        <Button>Begin a discourse</Button>
+      </div>
+      <div className="community-layout">
+        <div>
+          <div className="category-pills">
+            <button className="active">Latest</button>
+            <button>Following</button>
+            <button>Most regarded</button>
+          </div>
+          {posts.map((p) => (
+            <article className="post" key={p[3]}>
+              <div className="avatar">{p[0]}</div>
+              <div className="post-body">
+                <div className="post-author">
+                  <b>{p[1]}</b>
+                  <span>{p[2]} · 2h ago</span>
+                </div>
+                <span className="post-tag">{p[5]}</span>
+                <h3>{p[3]}</h3>
+                <p>{p[4]}</p>
+                <div className="post-meta">
+                  <button>◇ {p[6]} regards</button>
+                  <button>□ 12 replies</button>
+                  <button>Share ↗</button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <aside className="trending">
+          <span className="eyebrow">Now ascending</span>
+          <h3>Trending conversations</h3>
+          {[
+            "The limits of rationalism",
+            "Restoration of Codex VII",
+            "Vienna salon reading list",
+          ].map((x, i) => (
+            <div key={x}>
+              <span>0{i + 1}</span>
+              <p>
+                {x}
+                <small>{31 - i * 7} contributions</small>
+              </p>
+            </div>
+          ))}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Circles() {
+  return (
+    <div className="circles">
+      <div className="dash-heading">
+        <div>
+          <span className="eyebrow">Your ascent</span>
+          <h1>Seven Circles of Enlightenment</h1>
+        </div>
+        <span className="rank-status">
+          Current rank <b>III · Initiate</b>
+        </span>
+      </div>
+      <div className="rank-map">
+        {ranks.map((r, i) => (
+          <article className={i < 3 ? "unlocked" : ""} key={r[1]}>
+            <div className="rank-orbit">
+              <span>{r[0]}</span>
+            </div>
+            <div>
+              <span className="eyebrow">Circle {r[0]}</span>
+              <h3>{r[1]}</h3>
+              <p>{r[2]}</p>
+            </div>
+            <small>{i < 2 ? "Completed" : i === 2 ? "Current circle · 64%" : "Veiled"}</small>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Events() {
+  return (
+    <div>
+      <div className="dash-heading">
+        <div>
+          <span className="eyebrow">Council calendar</span>
+          <h1>Gatherings</h1>
+        </div>
+        <Button>Calendar view</Button>
+      </div>
+      <div className="event-feature">
+        <div>
+          <span className="eyebrow">Featured private gathering</span>
+          <h2>
+            The Nocturne Salon:
+            <br />
+            Reason in an age of noise
+          </h2>
+          <p>
+            A moderated conversation with members of the Fifth and Sixth Circles, broadcast from the
+            Vienna chapter room.
+          </p>
+          <Button>Reserve a place</Button>
+        </div>
+        <time>
+          <b>21</b>
+          <span>
+            December
+            <br />
+            20:00 CET
+          </span>
+        </time>
+      </div>
+      <div className="event-list">
+        {[
+          ["JAN 08", "Archive orientation", "Virtual · Reading Room"],
+          ["JAN 17", "The alchemy of attention", "London Chapter"],
+          ["FEB 02", "Council address MMXXV", "Private broadcast"],
+        ].map((x) => (
+          <article key={x[0]}>
+            <b>{x[0]}</b>
+            <h3>{x[1]}</h3>
+            <span>{x[2]}</span>
+            <button>Details →</button>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Admin() {
+  return (
+    <div>
+      <div className="dash-heading">
+        <div>
+          <span className="eyebrow">Steward access</span>
+          <h1>Administration</h1>
+        </div>
+        <span className="live-badge">System operational</span>
+      </div>
+      <div className="stats admin-stats">
+        {[
+          ["1,337", "Total members", "+4.8%"],
+          ["48", "Pending applications", "+12"],
+          ["1,104", "Active memberships", "82.5%"],
+          ["$68.4k", "Simulated revenue", "+9.2%"],
+        ].map((x) => (
+          <article key={x[1]}>
+            <span>{x[1]}</span>
+            <strong>{x[0]}</strong>
+            <small>{x[2]} this month</small>
+          </article>
+        ))}
+      </div>
+      <section className="admin-table">
+        <div className="table-head">
+          <div>
+            <span className="eyebrow">Membership council</span>
+            <h2>Pending applications</h2>
+          </div>
+          <button>View all 48 →</button>
+        </div>
+        {[
+          ["LM", "Leona Maris", "The Initiate", "Germany"],
+          ["ES", "Elias Soren", "The Inner Circle", "Denmark"],
+          ["NV", "Noa Vale", "The Seeker", "United Kingdom"],
+          ["AR", "Ari Renaud", "The Initiate", "France"],
+        ].map((x) => (
+          <div className="applicant" key={x[1]}>
+            <span className="avatar">{x[0]}</span>
+            <p>
+              <b>{x[1]}</b>
+              <small>{x[3]}</small>
+            </p>
+            <span>{x[2]}</span>
+            <time>2 hours ago</time>
+            <div>
+              <button className="approve">Approve</button>
+              <button>Review</button>
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Portrait({ index, className = "" }: { index: number; className?: string }) {
+  return (
+    <div
+      className={`legacy-image legacy-portrait portrait-${index} ${className}`}
+      role="img"
+      aria-label={`Fictional editorial portrait of ${legacyMembers[index].name}`}
+    />
+  );
+}
+
+function MemberBiography({ index, close }: { index: number; close: () => void }) {
+  const member = legacyMembers[index];
+  const milestones = [
+    [member.joined, "Entered the Circle", `Began the formal study of the Order as ${member.rank}.`],
+    [
+      member.founded,
+      `Founded ${member.company}`,
+      "Established an independent enterprise shaped by disciplined long-term thinking.",
+    ],
+    [
+      "2016",
+      "International expansion",
+      `Opened fictional operations beyond ${member.country} and formed a global leadership council.`,
+    ],
+    [
+      "2019",
+      "Established a foundation",
+      "Created a fictional initiative supporting education, design, and independent research.",
+    ],
+    [
+      "2022",
+      "Recognized for innovation",
+      `Received a fictional industry distinction for transformative work in ${member.profession.toLowerCase()}.`,
+    ],
+    [
+      "2025",
+      "A global legacy",
+      "Convened an international network of founders, scholars, and emerging leaders.",
+    ],
+  ];
+  return (
+    <main className="legacy-profile">
+      <button className="legacy-back" onClick={close}>
+        ← Return to the Legacy
+      </button>
+      <section className="legacy-profile-hero">
+        <Portrait index={index} />
+        <div>
+          <span className="eyebrow">Notable member · Fictional profile</span>
+          <h1>{member.name}</h1>
+          <p>{member.profession}</p>
+          <div className="profile-facts">
+            <span>
+              Rank <b>{member.rank}</b>
+            </span>
+            <span>
+              Member cipher <b>{member.id}</b>
+            </span>
+            <span>
+              Joined <b>{member.joined}</b>
+            </span>
+            <span>
+              Chapter <b>{member.city}</b>
+            </span>
+          </div>
+        </div>
+      </section>
+      <section className="profile-editorial section">
+        <aside>
+          <span className="eyebrow">Personal philosophy</span>
+          <blockquote>“{member.philosophy}”</blockquote>
+          <div className="profile-seal">
+            <Emblem />
+            <span>
+              Archived profile
+              <br />
+              Demonstration record
+            </span>
+          </div>
+        </aside>
+        <div className="profile-story">
+          <span className="eyebrow">A life shaped by intention</span>
+          <h2>Ambition, refined through discipline.</h2>
+          <p className="lead">
+            {member.name} is a wholly fictional {member.country}-based{" "}
+            {member.profession.toLowerCase()} whose imagined career demonstrates the Circle’s ideals
+            of independent thought, exacting craft, and responsible influence.
+          </p>
+          <p>
+            After joining in {member.joined}, {member.name.split(" ")[0]} established{" "}
+            {member.company}, an entirely fictional enterprise that grew through patient investment
+            in people and ideas. The work is presented as conceptual editorial content and does not
+            describe a real company, valuation, person, or society member.
+          </p>
+          <div className="bio-columns">
+            <div>
+              <h3>Business achievements</h3>
+              <p>
+                Built an interdisciplinary leadership team, expanded into international markets, and
+                established a fictional valuation of {member.valuation}.
+              </p>
+            </div>
+            <div>
+              <h3>Philanthropic contributions</h3>
+              <p>
+                Supports fictional fellowships for independent research, apprenticeships, and the
+                preservation of cultural archives.
+              </p>
+            </div>
+            <div>
+              <h3>Personal collection</h3>
+              <p>
+                Collects modernist design, rare first editions, and commissioned works by emerging
+                fictional artists.
+              </p>
+            </div>
+            <div>
+              <h3>Private life</h3>
+              <p>
+                Divides time between {member.city} and the fictional properties catalogued in the
+                Circle’s private registry.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="member-timeline section">
+        <SectionTitle
+          eyebrow="The path to greatness"
+          title={`Milestones of ${member.name}`}
+          copy="A fictional chronology created for demonstration purposes."
+        />
+        <div>
+          {milestones.map((item) => (
+            <article key={item[0] + item[1]}>
+              <strong>{item[0]}</strong>
+              <i />
+              <span>
+                <h3>{item[1]}</h3>
+                <p>{item[2]}</p>
+              </span>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="profile-collection section">
+        <SectionTitle eyebrow="The private registry" title="Objects and places of distinction." />
+        <div className="profile-collection-grid">
+          <article>
+            <div className={`legacy-image legacy-vehicle vehicle-${index}`} />
+            <span className="eyebrow">Private collection</span>
+            <h3>{legacyVehicles[index][0]}</h3>
+            <p>{legacyVehicles[index][3]}</p>
+          </article>
+          <article>
+            <div className={`legacy-image legacy-estate estate-${index}`} />
+            <span className="eyebrow">Principal residence</span>
+            <h3>{legacyProperties[index][0]}</h3>
+            <p>
+              {legacyProperties[index][2]} · {legacyProperties[index][3]}
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function LegacyPage() {
+  const [selected, setSelected] = useState<number | null>(null);
+  const [collection, setCollection] = useState("All members");
+  if (selected !== null)
+    return <MemberBiography index={selected} close={() => setSelected(null)} />;
+
+  const visibleVehicles = legacyVehicles
+    .map((vehicle, index) => ({ vehicle, index }))
+    .filter(({ vehicle }) => collection === "All members" || vehicle[1] === collection);
+  return (
+    <main className="page legacy-page">
+      <section className="legacy-hero">
+        <div className="legacy-hero-sigil">
+          <Emblem />
+        </div>
+        <div>
+          <span className="eyebrow">The distinguished archive · Vol. VII</span>
+          <h1>The Legacy</h1>
+          <h2>
+            Greatness leaves a mark.
+            <br />
+            <em>Legacy leaves a shadow.</em>
+          </h2>
+          <p>
+            Throughout the Circle’s fictional history, certain individuals have distinguished
+            themselves through extraordinary ambition, intellectual achievement, entrepreneurship
+            and influence.
+          </p>
+          <Button
+            onClick={() =>
+              document.getElementById("notable-members")?.scrollIntoView({ behavior: "smooth" })
+            }
+          >
+            Explore the legacy
+          </Button>
+        </div>
+        <div className="legacy-scroll">
+          <span>Enter the archive</span>
+          <i />
+        </div>
+      </section>
+
+      <section className="legacy-intro section" id="notable-members">
+        <SectionTitle
+          eyebrow="The names who shaped their worlds"
+          title="Eight lives. Eight singular visions."
+          copy="Every individual, biography, company, achievement, and valuation in this archive is entirely fictional and created for this academic website concept."
+        />
+        <span className="archive-number">ARCHIVE · 08</span>
+      </section>
+      <section className="member-gallery section">
+        {legacyMembers.map((member, index) => (
+          <article className="legacy-card" key={member.name}>
+            <Portrait index={index} />
+            <div className="legacy-card-rank">
+              <span>{member.rank}</span>
+              <b>0{index + 1}</b>
+            </div>
+            <div className="legacy-card-copy">
+              <span className="eyebrow">{member.profession}</span>
+              <h2>{member.name}</h2>
+              <div className="legacy-card-meta">
+                <span>{member.country}</span>
+                <span>Member since {member.joined}</span>
+              </div>
+              <p>{member.summary}</p>
+              <button onClick={() => setSelected(index)}>
+                View full biography <span>→</span>
+              </button>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <section className="empire-section">
+        <div className="section">
+          <SectionTitle
+            eyebrow="Fictional enterprise registry"
+            title="Empires built through vision."
+            copy="Illustrative companies and valuations created solely as demonstration content."
+          />
+          <div className="empire-grid">
+            {legacyMembers.map((member, index) => (
+              <article key={member.company}>
+                <div className="company-mark">
+                  {member.company
+                    .split(" ")
+                    .map((word) => word[0])
+                    .slice(0, 2)
+                    .join("")}
+                </div>
+                <span className="eyebrow">{member.profession}</span>
+                <h3>{member.company}</h3>
+                <p>{member.summary}</p>
+                <div>
+                  <span>
+                    Founded <b>{member.founded}</b>
+                  </span>
+                  <span>
+                    Illustrative value <b>{member.valuation}</b>
+                  </span>
+                </div>
+                <small>Fictional company · Demonstration valuation</small>
+                <i>0{index + 1}</i>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="legacy-collection section">
+        <div className="collection-heading">
+          <SectionTitle
+            eyebrow="The private collections"
+            title="Beyond ordinary."
+            copy="A reflection of ambition, craftsmanship and personal achievement."
+          />
+          <label>
+            View collection
+            <select value={collection} onChange={(event) => setCollection(event.target.value)}>
+              <option>All members</option>
+              {legacyMembers.map((member) => (
+                <option key={member.name}>{member.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="vehicle-grid">
+          {visibleVehicles.map(({ vehicle, index }) => (
+            <article key={vehicle[0]}>
+              <div className={`legacy-image legacy-vehicle vehicle-${index}`} />
+              <div>
+                <span className="eyebrow">{vehicle[2]} · Private collection</span>
+                <h3>{vehicle[0]}</h3>
+                <p>{vehicle[3]}</p>
+                <small>Fictional owner · {vehicle[1]}</small>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="properties-section">
+        <div className="section">
+          <SectionTitle
+            eyebrow="The property registry"
+            title="Residences of distinction."
+            copy="Imagined homes in real cities. No real private addresses or ownership claims are represented."
+          />
+          <div className="property-grid">
+            {legacyProperties.map((property, index) => (
+              <article key={property[0]}>
+                <div className={`legacy-image legacy-estate estate-${index}`} />
+                <div>
+                  <span className="eyebrow">{property[3]}</span>
+                  <h3>{property[0]}</h3>
+                  <p>{property[2]}</p>
+                  <dl>
+                    <div>
+                      <dt>Residence</dt>
+                      <dd>{property[4]}</dd>
+                    </div>
+                    <div>
+                      <dt>Illustrative value</dt>
+                      <dd>{property[5]}</dd>
+                    </div>
+                  </dl>
+                  <small>Fictional owner · {property[1]}</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="legacy-stats">
+        <span className="eyebrow">The collective measure · Illustrative website data</span>
+        <div>
+          {[
+            ["120+", "Years of combined experience"],
+            ["18", "Countries represented"],
+            ["35+", "Fictional enterprises"],
+            ["12", "Industries represented"],
+            ["50+", "Philanthropic initiatives"],
+          ].map((stat) => (
+            <article key={stat[1]}>
+              <strong>{stat[0]}</strong>
+              <span>{stat[1]}</span>
+            </article>
+          ))}
+        </div>
+        <small>
+          All figures are fictional demonstration content and do not represent real individuals,
+          companies, valuations, or organizations.
+        </small>
+      </section>
+    </main>
+  );
+}
+
+function Overview({ setDash }: { setDash: (v: DashboardView) => void }) {
+  return (
+    <div>
+      <div className="welcome">
+        <span className="eyebrow">Wednesday · 18 December</span>
+        <h1>
+          Welcome back, <em>Aurelia.</em>
+        </h1>
+        <p>The Circle has moved while you were away.</p>
+      </div>
+      <div className="member-card">
+        <div>
+          <Brand compact />
+          <span className="eyebrow">Ordo Lucis Aeternae</span>
+          <h2>Aurelia Cassian</h2>
+          <p>Member № OLA–7741–III</p>
+        </div>
+        <div className="card-rank">
+          <span>Current circle</span>
+          <strong>III</strong>
+          <b>The Initiate</b>
+        </div>
+        <small>Valid through · XII / MMXXV</small>
+      </div>
+      <div className="stats">
+        {[
+          ["07", "Unread discussions"],
+          ["03", "New archive texts"],
+          ["02", "Upcoming gatherings"],
+        ].map((x) => (
+          <article key={x[1]}>
+            <strong>{x[0]}</strong>
+            <span>{x[1]}</span>
+          </article>
+        ))}
+      </div>
+      <div className="overview-grid">
+        <section>
+          <div className="panel-heading">
+            <span className="eyebrow">From the council</span>
+            <button>View all →</button>
+          </div>
+          <article className="announcement">
+            <span>VII</span>
+            <div>
+              <small>Society announcement · 2 days ago</small>
+              <h3>The winter solstice address</h3>
+              <p>
+                Members of all circles are invited to witness the annual address from the Council of
+                Keepers.
+              </p>
+            </div>
+          </article>
+          <article className="announcement">
+            <span>IV</span>
+            <div>
+              <small>Archive dispatch · 5 days ago</small>
+              <h3>Three manuscripts restored</h3>
+              <p>The Florence folios are now available in the digital reading room.</p>
+            </div>
+          </article>
+        </section>
+        <section>
+          <div className="panel-heading">
+            <span className="eyebrow">Continue your ascent</span>
+          </div>
+          <div className="progress-ring">
+            <span>
+              64<small>%</small>
+            </span>
+          </div>
+          <h3>Path to the Adept</h3>
+          <p>Complete two readings and contribute to one council discourse.</p>
+          <button className="text-link" onClick={() => setDash("circles")}>
+            View progression <span>→</span>
+          </button>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({ go }: { go: (v: View) => void }) {
+  const [dash, setDash] = useState<DashboardView>("overview");
+  const [mobileNav, setMobileNav] = useState(false);
+  const nav: [DashboardView, string, string][] = [
+    ["overview", "Overview", "⌂"],
+    ["community", "Discussions", "◇"],
+    ["archives", "The Archives", "▤"],
+    ["circles", "Seven Circles", "◎"],
+    ["events", "Events", "□"],
+    ["admin", "Administration", "△"],
+  ];
+  return (
+    <main className="dashboard">
+      <aside className={mobileNav ? "dash-sidebar open" : "dash-sidebar"}>
+        <button className="brand-button" onClick={() => go("home")}>
+          <Brand />
+        </button>
+        <div className="sidebar-label">The private chamber</div>
+        <nav>
+          {nav.map((x) => (
+            <button
+              key={x[0]}
+              className={dash === x[0] ? "active" : ""}
+              onClick={() => {
+                setDash(x[0]);
+                setMobileNav(false);
+              }}
+            >
+              <i>{x[2]}</i>
+              {x[1]}
+              {x[0] === "community" && <b>7</b>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <button>
+            <span className="avatar">AC</span>
+            <span>
+              Aurelia Cassian<small>Initiate · III</small>
+            </span>
+            <i>•••</i>
+          </button>
+          <button onClick={() => go("home")}>
+            ↙ <span>Leave the chamber</span>
+          </button>
+        </div>
+      </aside>
+      <section className="dash-main">
+        <header className="dash-top">
+          <button className="mobile-dash-menu" onClick={() => setMobileNav(!mobileNav)}>
+            Menu
+          </button>
+          <span>Private member chamber</span>
+          <div>
+            <button>⌕</button>
+            <button className="notification">
+              ◇<i />
+            </button>
+            <span className="avatar">AC</span>
+          </div>
+        </header>
+        <div className="dash-content">
+          {dash === "overview" && <Overview setDash={setDash} />}
+          {dash === "community" && <Community />}
+          {dash === "archives" && <ArchivesPage privateMode />}
+          {dash === "circles" && <Circles />}
+          {dash === "events" && <Events />}
+          {dash === "admin" && <Admin />}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Footer({ go }: { go: (v: View) => void }) {
+  return (
+    <footer>
+      <div>
+        <Brand />
+        <p>
+          Knowledge is power.
+          <br />
+          Darkness is the beginning.
+        </p>
+      </div>
+      <div>
+        <span>Explore</span>
+        <button onClick={() => go("order")}>The Order</button>
+        <button onClick={() => go("philosophy")}>Philosophy</button>
+        <button onClick={() => go("archives")}>Archives</button>
+        <button onClick={() => go("legacy")}>The Legacy</button>
+      </div>
+      <div>
+        <span>Membership</span>
+        <button onClick={() => go("membership")}>Apply</button>
+        <button onClick={() => go("login")}>Member login</button>
+        <button onClick={() => go("register")}>Registration</button>
+      </div>
+      <small>
+        © MMXXV Ordo Lucis Aeternae
+        <br />A fictional academic project
+      </small>
+    </footer>
+  );
+}
+
+export default function App() {
+  const [view, setView] = useState<View>("home");
+  const go = (next: View) => {
+    setView(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  if (view === "login" || view === "register")
+    return <AuthPage register={view === "register"} go={go} />;
+  if (view === "dashboard") return <Dashboard go={go} />;
+  return (
+    <div className="site">
+      <Header view={view} go={go} />
+      {view === "home" && <Home go={go} />}
+      {view === "order" && <OrderPage />}
+      {view === "philosophy" && <PhilosophyPage />}
+      {view === "archives" && <ArchivesPage />}
+      {view === "legacy" && <LegacyPage />}
+      {view === "membership" && <MembershipPage go={go} />}
+      <Footer go={go} />
+    </div>
+  );
+}

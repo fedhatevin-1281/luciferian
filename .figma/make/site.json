@@ -1,0 +1,11 @@
+{
+  "title": "The Luciferian Circle — Ordo Lucis Aeternae",
+  "description": "Explore a fictional private society through its philosophy, archives, events, membership applications, and exclusive member community.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
