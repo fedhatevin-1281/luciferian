@@ -379,7 +379,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
       {!compact && (
         <div>
           <strong>The Luciferian Circle</strong>
-          <span>Ordo Lucis Aeternae</span>
+          <span>An Illuminati Sub-Branch</span>
         </div>
       )}
     </div>
@@ -469,20 +469,22 @@ function Home({ go }: { go: (v: View) => void }) {
           <div className="hero-emblem">
             <Emblem />
           </div>
-          <span className="eyebrow">Ordo Lucis Aeternae · Est. MDCCLXXVI</span>
+          <div className="illuminati-seal">
+            Chartered Sub-Branch of the <strong>ILLUMINATI</strong> · Est. MDCCLXXVI
+          </div>
           <h1>
             The world belongs to
             <br />
             those who <em>seek the truth.</em>
           </h1>
           <p>
-            Beyond the ordinary lies a world of knowledge, independent thought and enlightenment.
-            Enter a society built for those who question.
+            An autonomous philosophical sub-branch of the <strong className="illuminati-inline">ILLUMINATI</strong>—carrying
+            the unbroken flame of 1776 through knowledge, independent thought, and enlightenment.
           </p>
           <div className="hero-actions">
             <Button onClick={() => go("membership")}>Apply for membership</Button>
             <Button ghost onClick={() => go("order")}>
-              Discover the order
+              Discover the ILLUMINATI lineage
             </Button>
           </div>
         </div>
@@ -496,19 +498,20 @@ function Home({ go }: { go: (v: View) => void }) {
       </section>
 
       <section className="manifesto section">
-        <div className="vertical-label">The pursuit of illumination</div>
+        <div className="vertical-label">Seventh Sub-Branch · ILLUMINATI</div>
         <div className="manifesto-mark">“</div>
         <div>
-          <span className="eyebrow">A covenant of reason</span>
+          <span className="eyebrow">ILLUMINATI · A covenant of reason</span>
           <h2>
             We do not worship darkness.
             <br />
             We enter it, so that we may <em>understand light.</em>
           </h2>
           <p>
-            The Luciferian Circle is a fictional modern philosophical society inspired by
-            Enlightenment ideals: reason over superstition, inquiry over obedience, and the
-            relentless refinement of the self.
+            Chartered in the shadow of Ingolstadt as the Seventh Speculative Sub-Branch of the
+            Bavarian <strong className="illuminati-inline">ILLUMINATI</strong>, The Luciferian
+            Circle is a fictional modern philosophical society devoted to reason over superstition,
+            inquiry over blind obedience, and the relentless refinement of the self.
           </p>
           <button className="text-link" onClick={() => go("philosophy")}>
             Read our principles <span>→</span>
@@ -518,8 +521,8 @@ function Home({ go }: { go: (v: View) => void }) {
 
       <section className="numbers">
         {[
-          ["1776", "A historical point of departure"],
-          ["07", "Circles of enlightenment"],
+          ["1776", "Chartered under the ILLUMINATI"],
+          ["VII", "Speculative ILLUMINATI Sub-Branch"],
           ["∞", "The pursuit has no end"],
         ].map(([n, l]) => (
           <div key={l}>
@@ -527,6 +530,55 @@ function Home({ go }: { go: (v: View) => void }) {
             <span>{l}</span>
           </div>
         ))}
+      </section>
+
+      <section className="illuminati-banner section">
+        <div className="illuminati-watermark" aria-hidden="true">
+          ILLUMINATI
+        </div>
+        <div className="illuminati-banner-head">
+          <span className="eyebrow">The Living Sub-Branch · Ordo Lucis Aeternae</span>
+          <h2>
+            Born within the <em>ILLUMINATI.</em>
+            <br />
+            Preserved beyond the edicts.
+          </h2>
+          <p>
+            When the parent Order of the <strong className="illuminati-inline">ILLUMINATI</strong>{" "}
+            faced suppression in 1785, our fictional chronicle traces how its speculative scholars
+            reformed as an autonomous sub-branch—entrusted with the Morning Star Codex and the
+            seven degrees of ascent.
+          </p>
+        </div>
+        <div className="branch-chronicle">
+          <article>
+            <span>01 · The Ingolstadt Charter</span>
+            <h3>Roots in the 1776 ILLUMINATI</h3>
+            <p>
+              While Adam Weishaupt’s historical Bavarian ILLUMINATI challenged dogma in public
+              life, an inner circle allegedly guarded pure philosophical inquiry.
+            </p>
+          </article>
+          <article>
+            <span>02 · The Seventh Sub-Branch</span>
+            <h3>Dispersion & Continuity</h3>
+            <p>
+              Rather than vanish under the Bavarian decrees, The Luciferian Circle emerged in our
+              mythology as a quiet ILLUMINATI sub-branch devoted to scholarship, not politics.
+            </p>
+          </article>
+          <article>
+            <span>03 · The Morning Star Covenant</span>
+            <h3>The Modern ILLUMINATI Chapter</h3>
+            <p>
+              Today, this sub-branch convenes thinkers, builders, and archivists across seven
+              circles under the shared banner of Ordo Lucis Aeternae.
+            </p>
+          </article>
+        </div>
+        <Button ghost onClick={() => go("order")}>
+          Read the full ILLUMINATI narrative
+        </Button>
       </section>
 
       <section className="section preview-section">
@@ -569,13 +621,16 @@ function OrderPage() {
   return (
     <main className="page">
       <section className="page-hero order-hero">
-        <span className="eyebrow">History & mythology</span>
+        <span className="eyebrow">ILLUMINATI Sub-Branch · History & mythology</span>
         <h1>
-          An order born from
+          A living sub-branch
           <br />
-          <em>reason and shadow.</em>
+          of the <em>ILLUMINATI.</em>
         </h1>
-        <p>Where documented history ends, our fictional mythology begins.</p>
+        <p>
+          Where the documented history of the Bavarian ILLUMINATI ends, the fictional narrative of
+          our sub-branch begins.
+        </p>
       </section>
       <section className="history-grid section">
         <aside>
@@ -587,10 +642,11 @@ function OrderPage() {
           <p>Ingolstadt, Bavaria</p>
         </aside>
         <div>
-          <SectionTitle eyebrow="The documented origin" title="The Bavarian Illuminati" />
+          <SectionTitle eyebrow="The parent order" title="The Bavarian ILLUMINATI" />
           <p className="lead">
-            Founded by professor of canon law Adam Weishaupt, the historical Order of the Illuminati
-            sought to advance Enlightenment principles and oppose superstition and abuses of power.
+            Founded by professor of canon law Adam Weishaupt, the historical Order of the{" "}
+            <strong className="illuminati-inline">ILLUMINATI</strong> sought to advance
+            Enlightenment principles and oppose superstition and abuses of power.
           </p>
           <p>
             Its documented existence was brief. The group was prohibited by Bavarian edicts in the
@@ -601,7 +657,7 @@ function OrderPage() {
             <b>Historical fact</b>
             <span>
               This account refers to the real Bavarian Illuminati and is distinguished from the
-              fictional society presented on this site.
+              fictional ILLUMINATI sub-branch mythology presented on this site.
             </span>
           </div>
         </div>
@@ -611,25 +667,45 @@ function OrderPage() {
           <Emblem />
         </div>
         <div>
-          <span className="eyebrow">The fictional lineage</span>
+          <span className="eyebrow">Seventh Sub-Branch of the ILLUMINATI</span>
           <h2>Ordo Lucis Aeternae</h2>
           <p>
-            Our story imagines a philosophical lineage carried forward in secret: not a conspiracy
-            of control, but a covenant devoted to knowledge, self-command, and the illumination
-            symbolized by the morning star.
+            In the closing winter before Ingolstadt fell silent, our narrative imagines seven
+            scholars chartering a speculative sub-branch of the{" "}
+            <strong className="illuminati-inline">ILLUMINATI</strong>—named for the Morning Star,
+            bearer of light before dawn. Not a conspiracy of control, but a quiet philosophical
+            covenant devoted to knowledge, self-command, and nocturnal study.
           </p>
           <p>
-            The eye represents perception. The seven-point star marks the stages of intellectual
-            ascent. The serpent signifies renewal—the courage to shed inherited certainty.
+            While the parent Order dissolved into history, this{" "}
+            <strong className="illuminati-inline">ILLUMINATI</strong> sub-branch persisted in
+            fictional continuity: safeguarding the Morning Star Codex, preserving the seven degrees
+            of intellectual ascent, and welcoming seekers prepared to shed inherited certainty.
           </p>
         </div>
       </section>
       <section className="timeline section">
         {[
-          ["1776", "The first light", "Weishaupt establishes the historical Order in Ingolstadt."],
-          ["1785", "The prohibition", "Bavarian edicts suppress secret societies."],
-          ["1892", "The imagined return", "The fictional Circle gathers its first modern council."],
-          ["2025", "The digital chapter", "A new archive opens to seekers across the world."],
+          [
+            "1776",
+            "The Bavarian ILLUMINATI",
+            "Weishaupt establishes the historical Order of the ILLUMINATI in Ingolstadt.",
+          ],
+          [
+            "1785",
+            "The Sub-Branch Charter",
+            "As Bavarian edicts prohibit secret societies, our fictional ILLUMINATI sub-branch disperses with the Codex.",
+          ],
+          [
+            "1892",
+            "The Speculative Conclave",
+            "The ILLUMINATI sub-branch reconvenes in Zürich under the title Ordo Lucis Aeternae.",
+          ],
+          [
+            "2025",
+            "The Digital Chapter",
+            "This modern archive opens to seekers worldwide as a fictional academic project.",
+          ],
         ].map((x, i) => (
           <article key={x[0]}>
             <i>{String(i + 1).padStart(2, "0")}</i>
@@ -740,13 +816,13 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
   return (
     <main className="page">
       <section className="page-hero centered membership-hero">
-        <span className="eyebrow">Cross the threshold</span>
+        <span className="eyebrow">ILLUMINATI Sub-Branch · Cross the threshold</span>
         <h1>
           Choose your
           <br />
           <em>place in the Circle.</em>
         </h1>
-        <p>Every path begins with a deliberate first step.</p>
+        <p>Every path within our ILLUMINATI sub-branch begins with a deliberate first step.</p>
       </section>
       <section className="tiers section">
         {tiers.map((tier) => (
@@ -879,7 +955,7 @@ function AuthPage({ register = false, go }: { register?: boolean; go: (v: View) 
             <em>but as you intend to become.</em>
           </h1>
         </div>
-        <span>Ordo Lucis Aeternae · MMXXV</span>
+        <span>ILLUMINATI Sub-Branch · Ordo Lucis Aeternae · MMXXV</span>
       </div>
       <div className="auth-panel">
         <button className="auth-close" onClick={() => go("home")}>
@@ -1557,7 +1633,7 @@ function Overview({ setDash }: { setDash: (v: DashboardView) => void }) {
       <div className="member-card">
         <div>
           <Brand compact />
-          <span className="eyebrow">Ordo Lucis Aeternae</span>
+          <span className="eyebrow">ILLUMINATI Sub-Branch · Ordo Lucis Aeternae</span>
           <h2>Aurelia Cassian</h2>
           <p>Member № OLA–7741–III</p>
         </div>
@@ -1726,7 +1802,8 @@ function Footer({ go }: { go: (v: View) => void }) {
       </div>
       <small>
         © MMXXV Ordo Lucis Aeternae
-        <br />A fictional academic project
+        <br />
+        An ILLUMINATI sub-branch · Fictional academic project
       </small>
     </footer>
   );

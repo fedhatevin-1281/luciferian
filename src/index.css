@@ -194,6 +194,31 @@ footer button {
   text-transform: uppercase;
   font-weight: 600;
 }
+.illuminati-seal {
+  display: inline-block;
+  padding: 10px 22px;
+  border: 1px solid rgba(197, 161, 91, 0.48);
+  background: linear-gradient(90deg, rgba(81, 13, 32, 0.32), rgba(18, 18, 18, 0.85));
+  color: var(--ivory);
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  font-weight: 500;
+  box-shadow: 0 0 32px rgba(197, 161, 91, 0.12);
+}
+.illuminati-seal strong {
+  color: var(--gold);
+  font-family: "Cinzel", serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+}
+.illuminati-inline {
+  color: var(--gold);
+  font-family: "Cinzel", serif;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
 .hero h1 {
   font-size: clamp(42px, 5vw, 76px);
   line-height: 1.15;
@@ -394,6 +419,68 @@ footer button {
   font-size: 8px;
   text-transform: uppercase;
   letter-spacing: 0.24em;
+  text-align: center;
+}
+.illuminati-banner {
+  position: relative;
+  text-align: center;
+}
+.illuminati-watermark {
+  font-family: "Cinzel", serif;
+  font-size: clamp(44px, 11vw, 140px);
+  letter-spacing: 0.24em;
+  line-height: 1;
+  color: rgba(197, 161, 91, 0.08);
+  user-select: none;
+  margin-bottom: -26px;
+}
+.illuminati-banner-head {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.illuminati-banner-head h2 {
+  font-size: clamp(32px, 4.2vw, 52px);
+  line-height: 1.25;
+  margin: 18px 0 22px;
+}
+.illuminati-banner-head p {
+  color: #9e978d;
+  line-height: 1.9;
+  margin: 0 auto;
+}
+.branch-chronicle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 56px 0 42px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(81, 13, 32, 0.14), rgba(18, 18, 18, 0.65));
+  text-align: left;
+}
+.branch-chronicle article {
+  padding: 40px 32px;
+  border-right: 1px solid var(--line);
+}
+.branch-chronicle article:last-child {
+  border-right: 0;
+}
+.branch-chronicle span {
+  display: block;
+  color: var(--gold);
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.branch-chronicle h3 {
+  font-size: 20px;
+  margin: 16px 0 12px;
+}
+.branch-chronicle p {
+  color: #8d8982;
+  line-height: 1.8;
+  margin: 0;
 }
 .section-title h2 {
   font-size: clamp(32px, 4vw, 48px);
@@ -2547,14 +2634,17 @@ select {
     padding: 40px 15px;
   }
   .principle-preview,
+  .branch-chronicle,
   .tiers {
     grid-template-columns: 1fr;
   }
-  .principle-preview article {
+  .principle-preview article,
+  .branch-chronicle article {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
-  .principle-preview article:last-child {
+  .principle-preview article:last-child,
+  .branch-chronicle article:last-child {
     border: 0;
   }
   .history-grid,
@@ -2658,6 +2748,19 @@ select {
   }
   .hero-content {
     padding: 0 22px;
+  }
+  .illuminati-seal {
+    padding: 8px 14px;
+    font-size: 8px;
+    letter-spacing: 0.18em;
+  }
+  .illuminati-seal strong {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+  }
+  .illuminati-watermark {
+    margin-bottom: -10px;
+    letter-spacing: 0.14em;
   }
   .hero-emblem {
     display: block;
