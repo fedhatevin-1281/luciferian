@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 type View =
   | "home"
@@ -748,9 +748,29 @@ function PhilosophyPage() {
   );
 }
 
+function buildBookPrices(count: number): number[] {
+  const cheapestIdx = Math.floor(Math.random() * count);
+  const used = new Set<number>([99]);
+  return Array.from({ length: count }, (_, idx) => {
+    if (idx === cheapestIdx) return 99;
+    let price = 119 + Math.floor(Math.random() * 380);
+    while (used.has(price)) {
+      price += 7;
+    }
+    used.add(price);
+    return price;
+  });
+}
+
 function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
   const [query, setQuery] = useState("");
-  const filtered = archiveItems.filter((x) => x.title.toLowerCase().includes(query.toLowerCase()));
+  const bookPrices = useMemo(() => buildBookPrices(archiveItems.length), []);
+  const pricedItems = archiveItems.map((book, idx) => ({
+    ...book,
+    coverIdx: idx,
+    price: bookPrices[idx],
+  }));
+  const filtered = pricedItems.filter((x) => x.title.toLowerCase().includes(query.toLowerCase()));
   return (
     <main className={privateMode ? "archive-inner" : "page"}>
       {!privateMode && (
@@ -787,9 +807,9 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
           <button>Symbolism</button>
         </div>
         <div className="archive-grid">
-          {filtered.map((book, i) => (
+          {filtered.map((book) => (
             <article className="book-card" key={book.title}>
-              <div className={`book-cover cover-${i}`}>
+              <div className={`book-cover cover-${book.coverIdx}`}>
                 <Emblem small />
                 <span>{book.code}</span>
                 <b>{book.title}</b>
@@ -798,9 +818,12 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
                 <span className="eyebrow">{book.tag}</span>
                 <h3>{book.title}</h3>
                 <p>{book.author}</p>
-                <button>
-                  Preview text <span>→</span>
-                </button>
+                <div className="book-footer">
+                  <span className="book-price">${book.price}</span>
+                  <button>
+                    Preview text <span>→</span>
+                  </button>
+                </div>
               </div>
             </article>
           ))}
