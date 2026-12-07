@@ -68,10 +68,65 @@ const archiveItems = [
   },
 ];
 
+const USD_TO_KSH = 129.5;
+
+function usdToKsh(usd: number): number {
+  return Math.round(usd * USD_TO_KSH);
+}
+
+function formatKsh(ksh: number): string {
+  return `KSH ${ksh.toLocaleString("en-KE")}`;
+}
+
+function normalizeKenyanPhone(raw: string): string | null {
+  const digits = raw.replace(/[\s\-()+]/g, "");
+  if (/^254(7|1)\d{8}$/.test(digits)) return digits;
+  if (/^0(7|1)\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
+  if (/^(7|1)\d{8}$/.test(digits)) return `254${digits}`;
+  return null;
+}
+
+type StkPushResult = {
+  ok: boolean;
+  phoneNumber?: string;
+  amountKsh?: number;
+  accountReference?: string;
+  checkoutRequestId?: string;
+  message?: string;
+  error?: string;
+};
+
+async function sendMpesaStkPush(params: {
+  phoneNumber: string;
+  amountKsh: number;
+  accountReference: string;
+  transactionDesc: string;
+}): Promise<StkPushResult> {
+  const response = await fetch("/api/mpesa/stkpush", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      phoneNumber: params.phoneNumber,
+      amount: params.amountKsh,
+      accountReference: params.accountReference,
+      transactionDesc: params.transactionDesc,
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as StkPushResult;
+  if (!response.ok || !payload.ok) {
+    return {
+      ok: false,
+      error: payload.error || `M-Pesa request failed (HTTP ${response.status}).`,
+    };
+  }
+  return payload;
+}
+
 const tiers = [
   {
     name: "The Seeker",
     price: "$13.33",
+    usd: 13.33,
     mark: "I",
     copy: "For those approaching the first threshold.",
     benefits: ["Curated reading room", "Public colloquia", "Monthly dispatch"],
@@ -79,6 +134,7 @@ const tiers = [
   {
     name: "The Initiate",
     price: "$49.99",
+    usd: 49.99,
     mark: "III",
     copy: "For minds prepared to enter the discourse.",
     benefits: ["Full archive access", "Private discussions", "Quarterly salons"],
@@ -86,6 +142,7 @@ const tiers = [
   {
     name: "The Inner Circle",
     price: "$149.99",
+    usd: 149.99,
     mark: "VII",
     copy: "The highest chamber of the living order.",
     benefits: ["Restricted manuscripts", "Council gatherings", "Personal archivist"],
@@ -440,16 +497,65 @@ function Button({
   children,
   ghost = false,
   onClick,
+  disabled = false,
+  type,
 }: {
   children: React.ReactNode;
   ghost?: boolean;
   onClick?: () => void;
+  disabled?: boolean;
+  type?: "button" | "submit" | "reset";
 }) {
   return (
-    <button onClick={onClick} className={ghost ? "button ghost" : "button"}>
+    <button
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      className={ghost ? "button ghost" : "button"}
+    >
       {children}
       <span>↗</span>
     </button>
+  );
+}
+
+function MpesaCheckoutSummary({
+  itemLabel,
+  usdAmount,
+  phone,
+  onPhoneChange,
+  error,
+}: {
+  itemLabel: string;
+  usdAmount: number;
+  phone: string;
+  onPhoneChange: (val: string) => void;
+  error: string | null;
+}) {
+  const kshAmount = usdToKsh(usdAmount);
+  return (
+    <div className="mpesa-box">
+      <div className="mpesa-box-head">
+        <div>
+          <span className="eyebrow">M-Pesa STK Push · MakamescoPay</span>
+          <strong>{formatKsh(kshAmount)}</strong>
+        </div>
+        <small>
+          {itemLabel} · ${usdAmount.toFixed(2)} ($1 = {USD_TO_KSH} KSH)
+        </small>
+      </div>
+      <label className="mpesa-phone-label">
+        M-Pesa Phone Number (Charged in KSH)
+        <input
+          required
+          type="tel"
+          value={phone}
+          onChange={(e) => onPhoneChange(e.target.value)}
+          placeholder="0712345678 or 254712345678"
+        />
+      </label>
+      {error && <p className="mpesa-error">{error}</p>}
+    </div>
   );
 }
 
@@ -764,6 +870,18 @@ function buildBookPrices(count: number): number[] {
 
 function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
   const [query, setQuery] = useState("");
+  const [checkoutBook, setCheckoutBook] = useState<{
+    code: string;
+    title: string;
+    author: string;
+    tag: string;
+    price: number;
+  } | null>(null);
+  const [phone, setPhone] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [stkResult, setStkResult] = useState<StkPushResult | null>(null);
+
   const bookPrices = useMemo(() => buildBookPrices(archiveItems.length), []);
   const pricedItems = archiveItems.map((book, idx) => ({
     ...book,
@@ -771,6 +889,38 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
     price: bookPrices[idx],
   }));
   const filtered = pricedItems.filter((x) => x.title.toLowerCase().includes(query.toLowerCase()));
+
+  const openCheckout = (book: (typeof pricedItems)[number]) => {
+    setCheckoutBook(book);
+    setError(null);
+    setStkResult(null);
+  };
+
+  const handleBookCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!checkoutBook) return;
+    const normalized = normalizeKenyanPhone(phone);
+    if (!normalized) {
+      setError("Enter a valid Kenyan M-Pesa number (e.g. 0712345678 or 254712345678).");
+      return;
+    }
+    const amountKsh = usdToKsh(checkoutBook.price);
+    setSubmitting(true);
+    setError(null);
+    const result = await sendMpesaStkPush({
+      phoneNumber: normalized,
+      amountKsh,
+      accountReference: checkoutBook.code.replace(/[^A-Za-z0-9-]/g, "").slice(0, 16) || "BOOK",
+      transactionDesc: `${checkoutBook.title} (${formatKsh(amountKsh)})`,
+    });
+    setSubmitting(false);
+    if (!result.ok) {
+      setError(result.error || "Failed to initiate M-Pesa STK Push.");
+      return;
+    }
+    setStkResult(result);
+  };
+
   return (
     <main className={privateMode ? "archive-inner" : "page"}>
       {!privateMode && (
@@ -807,35 +957,119 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
           <button>Symbolism</button>
         </div>
         <div className="archive-grid">
-          {filtered.map((book) => (
-            <article className="book-card" key={book.title}>
-              <div className={`book-cover cover-${book.coverIdx}`}>
-                <Emblem small />
-                <span>{book.code}</span>
-                <b>{book.title}</b>
-              </div>
-              <div>
-                <span className="eyebrow">{book.tag}</span>
-                <h3>{book.title}</h3>
-                <p>{book.author}</p>
-                <div className="book-footer">
-                  <span className="book-price">${book.price}</span>
-                  <button>
-                    Preview text <span>→</span>
-                  </button>
+          {filtered.map((book) => {
+            const ksh = usdToKsh(book.price);
+            return (
+              <article className="book-card" key={book.title}>
+                <div className={`book-cover cover-${book.coverIdx}`}>
+                  <Emblem small />
+                  <span>{book.code}</span>
+                  <b>{book.title}</b>
                 </div>
-              </div>
-            </article>
-          ))}
+                <div>
+                  <span className="eyebrow">{book.tag}</span>
+                  <h3>{book.title}</h3>
+                  <p>{book.author}</p>
+                  <div className="book-footer">
+                    <div className="book-price-group">
+                      <span className="book-price">${book.price}</span>
+                      <small className="book-ksh">{formatKsh(ksh)}</small>
+                    </div>
+                    <button onClick={() => openCheckout(book)}>
+                      Checkout M-Pesa <span>→</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
+      {checkoutBook && (
+        <div className="checkout-backdrop" role="dialog" aria-modal="true">
+          <div className="checkout-modal">
+            <button
+              type="button"
+              className="checkout-close"
+              onClick={() => setCheckoutBook(null)}
+            >
+              Close ×
+            </button>
+            {!stkResult ? (
+              <form onSubmit={handleBookCheckout}>
+                <span className="eyebrow">Digital Reading Room · M-Pesa Checkout</span>
+                <h3>{checkoutBook.title}</h3>
+                <p className="checkout-author">
+                  {checkoutBook.code} · {checkoutBook.author}
+                </p>
+                <MpesaCheckoutSummary
+                  itemLabel={checkoutBook.title}
+                  usdAmount={checkoutBook.price}
+                  phone={phone}
+                  onPhoneChange={setPhone}
+                  error={error}
+                />
+                <Button type="submit" disabled={submitting}>
+                  {submitting
+                    ? "Sending STK Push..."
+                    : `Pay ${formatKsh(usdToKsh(checkoutBook.price))} via M-Pesa`}
+                </Button>
+              </form>
+            ) : (
+              <div className="confirmation">
+                <Emblem />
+                <span className="eyebrow">M-Pesa STK Push sent</span>
+                <h2>Enter your M-Pesa PIN.</h2>
+                <p>{stkResult.message}</p>
+                <div>
+                  <span>{stkResult.checkoutRequestId || stkResult.phoneNumber}</span>
+                  <strong>{formatKsh(stkResult.amountKsh ?? usdToKsh(checkoutBook.price))}</strong>
+                </div>
+                <Button type="button" onClick={() => setCheckoutBook(null)}>
+                  Return to reading room
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }
 
 function MembershipPage({ go }: { go: (v: View) => void }) {
   const [selected, setSelected] = useState("The Initiate");
-  const [submitted, setSubmitted] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [stkResult, setStkResult] = useState<StkPushResult | null>(null);
+
+  const selectedTier = tiers.find((t) => t.name === selected) ?? tiers[1];
+  const selectedKsh = usdToKsh(selectedTier.usd);
+
+  const handleMembershipCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalized = normalizeKenyanPhone(phone);
+    if (!normalized) {
+      setError("Enter a valid Kenyan M-Pesa number (e.g. 0712345678 or 254712345678).");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    const result = await sendMpesaStkPush({
+      phoneNumber: normalized,
+      amountKsh: selectedKsh,
+      accountReference: `OLA-${selectedTier.mark}`,
+      transactionDesc: `${selectedTier.name} Membership (${formatKsh(selectedKsh)})`,
+    });
+    setSubmitting(false);
+    if (!result.ok) {
+      setError(result.error || "Failed to initiate M-Pesa STK Push.");
+      return;
+    }
+    setStkResult(result);
+  };
+
   return (
     <main className="page">
       <section className="page-hero centered membership-hero">
@@ -857,7 +1091,7 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
             <p>{tier.copy}</p>
             <strong>
               {tier.price}
-              <small> / month</small>
+              <small> / month · {formatKsh(usdToKsh(tier.usd))}</small>
             </strong>
             <ul>
               {tier.benefits.map((x) => (
@@ -884,23 +1118,19 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
           <span className="eyebrow">The first threshold</span>
           <h2>Request admission.</h2>
           <p>
-            Applications are reviewed by the membership council. Answer with candor and intention.
+            Applications are reviewed by the membership council. M-Pesa checkout settles directly in
+            Kenyan Shillings at $1 = {USD_TO_KSH} KSH via MakamescoPay STK Push.
           </p>
           <div className="privacy-note">
-            <b>Confidential by tradition</b>
+            <b>M-Pesa Checkout · KSH</b>
             <span>
-              Your information is treated with discretion and used only for this fictional academic
-              experience.
+              Total due for {selectedTier.name}: {formatKsh(selectedKsh)} ({selectedTier.price} ×{" "}
+              {USD_TO_KSH} KSH).
             </span>
           </div>
         </div>
-        {!submitted ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSubmitted(true);
-            }}
-          >
+        {!stkResult ? (
+          <form onSubmit={handleMembershipCheckout}>
             <div className="form-grid">
               <label>
                 Full name
@@ -916,7 +1146,8 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
               </label>
               <label>
                 Country
-                <select>
+                <select defaultValue="Kenya">
+                  <option>Kenya</option>
                   <option>United States</option>
                   <option>United Kingdom</option>
                   <option>Germany</option>
@@ -932,30 +1163,43 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
               Membership selection
               <select value={selected} onChange={(e) => setSelected(e.target.value)}>
                 {tiers.map((x) => (
-                  <option key={x.name}>{x.name}</option>
+                  <option key={x.name} value={x.name}>
+                    {x.name} — {formatKsh(usdToKsh(x.usd))} ({x.price})
+                  </option>
                 ))}
               </select>
             </label>
+            <MpesaCheckoutSummary
+              itemLabel={selectedTier.name}
+              usdAmount={selectedTier.usd}
+              phone={phone}
+              onPhoneChange={setPhone}
+              error={error}
+            />
             <label className="check">
               <input required type="checkbox" />
               <span>
-                I accept the Society guidelines and understand this is a fictional academic project.
+                I accept the Society guidelines and understand the M-Pesa STK prompt will charge{" "}
+                {formatKsh(selectedKsh)}.
               </span>
             </label>
-            <Button>Submit application</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting
+                ? "Sending STK Push..."
+                : `Pay ${formatKsh(selectedKsh)} via M-Pesa STK Push`}
+            </Button>
           </form>
         ) : (
           <div className="confirmation">
             <Emblem />
-            <span className="eyebrow">Application received</span>
-            <h2>The Council will deliberate.</h2>
+            <span className="eyebrow">M-Pesa STK Push sent</span>
+            <h2>Complete payment on your phone.</h2>
             <p>
-              Your request for admission to {selected} has been recorded. No real payment has been
-              taken.
+              {stkResult.message} Request for {selected} ({stkResult.phoneNumber}).
             </p>
             <div>
-              <span>Academic simulation</span>
-              <strong>Confirmed · $0.00</strong>
+              <span>{stkResult.checkoutRequestId || "MakamescoPay STK Push"}</span>
+              <strong>{formatKsh(stkResult.amountKsh ?? selectedKsh)}</strong>
             </div>
             <Button onClick={() => go("login")}>Continue to member login</Button>
           </div>
