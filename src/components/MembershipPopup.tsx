@@ -247,8 +247,7 @@ export function MembershipPopup({
               <p className="invite-motto">“Knowledge is power. Legacy is everything.”</p>
               <strong className="invite-signature">ORDO LUCIS AETERNAE</strong>
               <small className="invite-disclaimer">
-                Membership represents access to fictional community features and does not guarantee
-                wealth, financial returns or social status.
+                ONLY SERIOUS INDIVIDUALS WILL BE CONSIDERED FOR MEMBERSHIP.
               </small>
             </footer>
           </div>
