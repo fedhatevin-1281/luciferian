@@ -1,4 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  MembershipPopup,
+  type PopupVariant,
+  isInvitationDismissed,
+  persistInvitationDismissal,
+} from "./components/MembershipPopup";
+import { Button, Emblem } from "./components/ui";
 
 type View =
   | "home"
@@ -388,47 +395,6 @@ const legacyProperties = [
   ],
 ];
 
-function Emblem({ small = false }: { small?: boolean }) {
-  return (
-    <svg
-      className={small ? "emblem small" : "emblem"}
-      viewBox="0 0 120 120"
-      aria-label="Ordo Lucis Aeternae emblem"
-    >
-      <circle cx="60" cy="60" r="55" fill="none" stroke="currentColor" strokeWidth="1" />
-      <circle
-        cx="60"
-        cy="60"
-        r="48"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth=".4"
-        strokeDasharray="2 3"
-      />
-      <path
-        d="M60 15 70 43 100 36 79 59 98 83 68 77 60 107 52 77 22 83 41 59 20 36 50 43Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1"
-      />
-      <path
-        d="M34 58 Q60 35 86 58 Q60 82 34 58Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <circle cx="60" cy="58" r="8" fill="currentColor" />
-      <circle cx="57" cy="55" r="2" fill="#080808" />
-      <path
-        d="M70 86c12 1 15 10 7 14-6 3-13-2-9-7 3-4 10-2 8 2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-    </svg>
-  );
-}
-
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="brand">
@@ -490,32 +456,6 @@ function SectionTitle({ eyebrow, title, copy }: { eyebrow: string; title: string
       <h2>{title}</h2>
       {copy && <p>{copy}</p>}
     </div>
-  );
-}
-
-function Button({
-  children,
-  ghost = false,
-  onClick,
-  disabled = false,
-  type,
-}: {
-  children: React.ReactNode;
-  ghost?: boolean;
-  onClick?: () => void;
-  disabled?: boolean;
-  type?: "button" | "submit" | "reset";
-}) {
-  return (
-    <button
-      type={type}
-      disabled={disabled}
-      onClick={onClick}
-      className={ghost ? "button ghost" : "button"}
-    >
-      {children}
-      <span>↗</span>
-    </button>
   );
 }
 
@@ -2076,25 +2016,152 @@ function Footer({ go }: { go: (v: View) => void }) {
   );
 }
 
+const INVITATION_DELAY_MS = 5000;
+
 export default function App() {
   const [view, setView] = useState<View>("home");
-  const go = (next: View) => {
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [popupVariant, setPopupVariant] = useState<PopupVariant>("main");
+  const viewRef = useRef<View>("home");
+  const popupOpenRef = useRef(false);
+  const dismissedThisSessionRef = useRef(false);
+  const mainShownThisSessionRef = useRef(false);
+  const exitShownThisSessionRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  viewRef.current = view;
+  popupOpenRef.current = popupOpen;
+
+  const go = useCallback((next: View) => {
     setView(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  if (view === "login" || view === "register")
-    return <AuthPage register={view === "register"} go={go} />;
-  if (view === "dashboard") return <Dashboard go={go} />;
+  }, []);
+
+  useEffect(() => {
+    if (isInvitationDismissed()) {
+      dismissedThisSessionRef.current = true;
+      return;
+    }
+
+    timerRef.current = window.setTimeout(() => {
+      if (
+        dismissedThisSessionRef.current ||
+        mainShownThisSessionRef.current ||
+        popupOpenRef.current
+      ) {
+        return;
+      }
+      const active = viewRef.current;
+      if (
+        active === "membership" ||
+        active === "login" ||
+        active === "register" ||
+        active === "dashboard"
+      ) {
+        return;
+      }
+      mainShownThisSessionRef.current = true;
+      setPopupVariant("main");
+      setPopupOpen(true);
+    }, INVITATION_DELAY_MS);
+
+    const isFinePointer = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+    const handleMouseOut = (event: MouseEvent) => {
+      if (!isFinePointer) return;
+      if (event.relatedTarget !== null || event.clientY > 12) return;
+      if (
+        dismissedThisSessionRef.current ||
+        popupOpenRef.current ||
+        exitShownThisSessionRef.current ||
+        mainShownThisSessionRef.current
+      ) {
+        return;
+      }
+      const active = viewRef.current;
+      if (
+        active === "membership" ||
+        active === "login" ||
+        active === "register" ||
+        active === "dashboard"
+      ) {
+        return;
+      }
+      exitShownThisSessionRef.current = true;
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setPopupVariant("exit");
+      setPopupOpen(true);
+    };
+
+    document.addEventListener("mouseout", handleMouseOut);
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      document.removeEventListener("mouseout", handleMouseOut);
+    };
+  }, []);
+
+  const finalizePopupClose = useCallback((dontShowAgain: boolean) => {
+    dismissedThisSessionRef.current = true;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (dontShowAgain) {
+      persistInvitationDismissal();
+    }
+    setPopupOpen(false);
+  }, []);
+
+  const handleClaimMembership = useCallback(
+    (dontShowAgain: boolean) => {
+      finalizePopupClose(dontShowAgain);
+      go("membership");
+    },
+    [finalizePopupClose, go],
+  );
+
+  const handleExploreCircle = useCallback(
+    (dontShowAgain: boolean) => {
+      finalizePopupClose(dontShowAgain);
+      go("philosophy");
+    },
+    [finalizePopupClose, go],
+  );
+
+  let pageContent: React.ReactNode;
+  if (view === "login" || view === "register") {
+    pageContent = <AuthPage register={view === "register"} go={go} />;
+  } else if (view === "dashboard") {
+    pageContent = <Dashboard go={go} />;
+  } else {
+    pageContent = (
+      <div className="site">
+        <Header view={view} go={go} />
+        {view === "home" && <Home go={go} />}
+        {view === "order" && <OrderPage />}
+        {view === "philosophy" && <PhilosophyPage />}
+        {view === "archives" && <ArchivesPage />}
+        {view === "legacy" && <LegacyPage />}
+        {view === "membership" && <MembershipPage go={go} />}
+        <Footer go={go} />
+      </div>
+    );
+  }
+
   return (
-    <div className="site">
-      <Header view={view} go={go} />
-      {view === "home" && <Home go={go} />}
-      {view === "order" && <OrderPage />}
-      {view === "philosophy" && <PhilosophyPage />}
-      {view === "archives" && <ArchivesPage />}
-      {view === "legacy" && <LegacyPage />}
-      {view === "membership" && <MembershipPage go={go} />}
-      <Footer go={go} />
-    </div>
+    <>
+      {pageContent}
+      <MembershipPopup
+        open={popupOpen}
+        variant={popupVariant}
+        onClose={finalizePopupClose}
+        onClaimMembership={handleClaimMembership}
+        onExploreCircle={handleExploreCircle}
+      />
+    </>
   );
 }
