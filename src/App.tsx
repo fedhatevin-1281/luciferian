@@ -6,6 +6,7 @@ import {
   persistInvitationDismissal,
 } from "./components/MembershipPopup";
 import { Button, Emblem } from "./components/ui";
+import { Admin } from "./components/Admin";
 
 type View =
   | "home"
@@ -16,9 +17,10 @@ type View =
   | "membership"
   | "login"
   | "register"
-  | "dashboard";
+  | "dashboard"
+  | "admin";
 
-type DashboardView = "overview" | "community" | "archives" | "circles" | "events" | "admin";
+type DashboardView = "overview" | "community" | "archives" | "circles" | "events";
 
 const principles = [
   [
@@ -1226,6 +1228,11 @@ function AuthPage({ register = false, go }: { register?: boolean; go: (v: View) 
               {register ? "Sign in" : "Request admission"}
             </button>
           </div>
+          {!register && (
+            <button className="admin-access-link" onClick={() => go("admin")}>
+              Administration access <span>↗</span>
+            </button>
+          )}
         </div>
       </div>
     </main>
@@ -1398,63 +1405,6 @@ function Events() {
           </article>
         ))}
       </div>
-    </div>
-  );
-}
-
-function Admin() {
-  return (
-    <div>
-      <div className="dash-heading">
-        <div>
-          <span className="eyebrow">Steward access</span>
-          <h1>Administration</h1>
-        </div>
-        <span className="live-badge">System operational</span>
-      </div>
-      <div className="stats admin-stats">
-        {[
-          ["1,337", "Total members", "+4.8%"],
-          ["48", "Pending applications", "+12"],
-          ["1,104", "Active memberships", "82.5%"],
-          ["$68.4k", "Simulated revenue", "+9.2%"],
-        ].map((x) => (
-          <article key={x[1]}>
-            <span>{x[1]}</span>
-            <strong>{x[0]}</strong>
-            <small>{x[2]} this month</small>
-          </article>
-        ))}
-      </div>
-      <section className="admin-table">
-        <div className="table-head">
-          <div>
-            <span className="eyebrow">Membership council</span>
-            <h2>Pending applications</h2>
-          </div>
-          <button>View all 48 →</button>
-        </div>
-        {[
-          ["LM", "Leona Maris", "The Initiate", "Germany"],
-          ["ES", "Elias Soren", "The Inner Circle", "Denmark"],
-          ["NV", "Noa Vale", "The Seeker", "United Kingdom"],
-          ["AR", "Ari Renaud", "The Initiate", "France"],
-        ].map((x) => (
-          <div className="applicant" key={x[1]}>
-            <span className="avatar">{x[0]}</span>
-            <p>
-              <b>{x[1]}</b>
-              <small>{x[3]}</small>
-            </p>
-            <span>{x[2]}</span>
-            <time>2 hours ago</time>
-            <div>
-              <button className="approve">Approve</button>
-              <button>Review</button>
-            </div>
-          </div>
-        ))}
-      </section>
     </div>
   );
 }
@@ -1918,7 +1868,6 @@ function Dashboard({ go }: { go: (v: View) => void }) {
     ["archives", "The Archives", "▤"],
     ["circles", "Seven Circles", "◎"],
     ["events", "Events", "□"],
-    ["admin", "Administration", "△"],
   ];
   return (
     <main className="dashboard">
@@ -1976,7 +1925,6 @@ function Dashboard({ go }: { go: (v: View) => void }) {
           {dash === "archives" && <ArchivesPage privateMode />}
           {dash === "circles" && <Circles />}
           {dash === "events" && <Events />}
-          {dash === "admin" && <Admin />}
         </div>
       </section>
     </main>
@@ -2019,22 +1967,39 @@ function Footer({ go }: { go: (v: View) => void }) {
 const INVITATION_DELAY_MS = 5000;
 
 export default function App() {
-  const [view, setView] = useState<View>("home");
-  const [popupOpen, setPopupOpen] = useState(false);
-  const [popupVariant, setPopupVariant] = useState<PopupVariant>("main");
-  const viewRef = useRef<View>("home");
-  const popupOpenRef = useRef(false);
-  const dismissedThisSessionRef = useRef(false);
-  const mainShownThisSessionRef = useRef(false);
-  const exitShownThisSessionRef = useRef(false);
-  const timerRef = useRef<number | null>(null);
+  const [view, setView] = useState<View>(() => {
+    const path = window.location.pathname.replace(/^\/|\/$/g, "");
+    return ["home", "order", "philosophy", "archives", "legacy", "membership", "login", "register", "dashboard", "admin"].includes(path)
+      ? (path || "home") as View
+      : "home";
+  });
+    const [popupOpen, setPopupOpen] = useState(false);
+    const [popupVariant, setPopupVariant] = useState<PopupVariant>("main");
+    const viewRef = useRef<View>("home");
+    const popupOpenRef = useRef(false);
+    const dismissedThisSessionRef = useRef(false);
+    const mainShownThisSessionRef = useRef(false);
+    const exitShownThisSessionRef = useRef(false);
+    const timerRef = useRef<number | null>(null);
 
-  viewRef.current = view;
-  popupOpenRef.current = popupOpen;
+    viewRef.current = view;
+    popupOpenRef.current = popupOpen;
 
-  const go = useCallback((next: View) => {
-    setView(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const go = useCallback((next: View) => {
+      setView(next);
+      window.history.pushState({}, "", next === "home" ? "/" : `/${next}`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname.replace(/^\/|\/$/g, "");
+      setView((["home", "order", "philosophy", "archives", "legacy", "membership", "login", "register", "dashboard", "admin"].includes(path)
+        ? (path || "home")
+        : "home") as View);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
   useEffect(() => {
@@ -2056,7 +2021,8 @@ export default function App() {
         active === "membership" ||
         active === "login" ||
         active === "register" ||
-        active === "dashboard"
+        active === "dashboard" ||
+        active === "admin"
       ) {
         return;
       }
@@ -2082,7 +2048,8 @@ export default function App() {
         active === "membership" ||
         active === "login" ||
         active === "register" ||
-        active === "dashboard"
+        active === "dashboard" ||
+        active === "admin"
       ) {
         return;
       }
@@ -2137,6 +2104,8 @@ export default function App() {
     pageContent = <AuthPage register={view === "register"} go={go} />;
   } else if (view === "dashboard") {
     pageContent = <Dashboard go={go} />;
+  } else if (view === "admin") {
+    pageContent = <Admin onExit={() => go("home")} />;
   } else {
     pageContent = (
       <div className="site">
