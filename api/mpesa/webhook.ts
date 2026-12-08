@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { getSupabaseConfig, supabaseRest } from "../../server/supabase";
+import { getSupabaseConfig, supabaseRest } from "../../server/supabase.js";
 
 export const config = {
   api: {

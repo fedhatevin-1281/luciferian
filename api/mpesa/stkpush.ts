@@ -4,7 +4,7 @@ import {
   getSupabaseConfig,
   supabaseRest,
   type SupabaseConfig,
-} from "../../server/supabase";
+} from "../../server/supabase.js";
 
 type ApiRequest = IncomingMessage & { body?: unknown };
 type ApiResponse = ServerResponse & {
