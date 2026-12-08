@@ -12,6 +12,8 @@ export function getSupabaseConfig() {
 
 export type SupabaseConfig = NonNullable<ReturnType<typeof getSupabaseConfig>>;
 
+export class SupabaseAuthConnectionError extends Error {}
+
 export async function supabaseRest<T>(
   config: SupabaseConfig,
   path: string,
@@ -40,12 +42,21 @@ export async function getAuthenticatedUserId(
   accessToken: string | null,
 ): Promise<string | null> {
   if (!accessToken) return null;
-  const response = await fetch(`${config.url}/auth/v1/user`, {
-    headers: {
-      apikey: config.publishableKey,
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${config.url}/auth/v1/user`, {
+      headers: {
+        apikey: config.publishableKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+  } catch (error) {
+    throw new SupabaseAuthConnectionError(
+      error instanceof Error
+        ? `Unable to reach Supabase Auth: ${error.message}`
+        : "Unable to reach Supabase Auth.",
+    );
+  }
   if (!response.ok) {
     throw new Error("The current sign-in session is invalid or expired.");
   }

@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
+  SupabaseAuthConnectionError,
   getAuthenticatedUserId,
   getSupabaseConfig,
   supabaseRest,
@@ -201,7 +202,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     userId = await getAuthenticatedUserId(supabase, accessToken);
   } catch (error) {
-    sendJson(res, 401, {
+    const connectionError = error instanceof SupabaseAuthConnectionError;
+    sendJson(res, connectionError ? 502 : 401, {
       ok: false,
       error: error instanceof Error ? error.message : "Unable to validate sign-in session.",
     });

@@ -139,3 +139,6 @@ on public.deposits for select to authenticated
 using (user_id = (select auth.uid()) or (select public.is_admin()));
 
 grant select on public.profiles, public.membership_applications, public.deposits to authenticated;
+grant usage on schema public to service_role;
+grant all privileges on public.profiles, public.membership_applications, public.deposits
+  to service_role;

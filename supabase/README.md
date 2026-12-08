@@ -2,7 +2,7 @@
 
 1. Create a Supabase project and run [`schema.sql`](./schema.sql) in the SQL Editor.
 2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the Vite client.
-3. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` for the Vercel functions. Keep the secret key server-only; never prefix it with `VITE_`.
+3. Set `SUPABASE_URL` to the same project URL as `VITE_SUPABASE_URL`, plus `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` for the Vercel functions. Keep the secret key server-only; never prefix it with `VITE_`. The schema grants the server role the table permissions needed for deposit writes.
 4. Configure the Supabase Auth site URL and redirect URLs for the deployed site. Enable email confirmation if required.
 5. Register a MakamescoPay webhook for `payment.completed`, `payment.failed`, and `payment.cancelled`, pointing to `https://<your-domain>/api/mpesa/webhook`. You can register it from the provider dashboard or with `POST https://mpesa.makamescopay.com/api/webhooks` using your MakamescoPay API key and this body:
 
