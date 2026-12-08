@@ -7,6 +7,8 @@ import {
 } from "./components/MembershipPopup";
 import { Button, Emblem } from "./components/ui";
 import { Admin } from "./components/Admin";
+import { supabase } from "./lib/supabase";
+import type { User } from "@supabase/supabase-js";
 
 type View =
   | "home"
@@ -20,7 +22,7 @@ type View =
   | "dashboard"
   | "admin";
 
-type DashboardView = "overview" | "community" | "archives" | "circles" | "events";
+type DashboardView = "overview" | "community" | "archives" | "circles" | "events" | "deposits";
 
 const principles = [
   [
@@ -101,7 +103,9 @@ type StkPushResult = {
   amountKsh?: number;
   accountReference?: string;
   checkoutRequestId?: string;
+  depositId?: string;
   message?: string;
+  trackingWarning?: string;
   error?: string;
 };
 
@@ -110,18 +114,62 @@ async function sendMpesaStkPush(params: {
   amountKsh: number;
   accountReference: string;
   transactionDesc: string;
+  productType: "membership" | "archive";
+  productName: string;
+  customerEmail?: string;
+  application?: {
+    fullName: string;
+    email: string;
+    username: string;
+    country: string;
+    introduction: string;
+    tier: string;
+  };
 }): Promise<StkPushResult> {
-  const response = await fetch("/api/mpesa/stkpush", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      phoneNumber: params.phoneNumber,
-      amount: params.amountKsh,
-      accountReference: params.accountReference,
-      transactionDesc: params.transactionDesc,
-    }),
-  });
-  const payload = (await response.json().catch(() => ({}))) as StkPushResult;
+  let accessToken: string | undefined;
+  try {
+    const { data, error } = supabase
+      ? await supabase.auth.getSession()
+      : { data: { session: null }, error: null };
+    if (error) {
+      return { ok: false, error: `Unable to read your Supabase session: ${error.message}` };
+    }
+    accessToken = data.session?.access_token;
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Unable to read your Supabase session.",
+    };
+  }
+  let response: Response;
+  try {
+    response = await fetch("/api/mpesa/stkpush", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phoneNumber: params.phoneNumber,
+        amount: params.amountKsh,
+        accountReference: params.accountReference,
+        transactionDesc: params.transactionDesc,
+        productType: params.productType,
+        productName: params.productName,
+        customerEmail: params.customerEmail,
+        accessToken,
+        application: params.application,
+      }),
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Unable to reach the payment service.",
+    };
+  }
+  let payload: StkPushResult;
+  try {
+    payload = (await response.json()) as StkPushResult;
+  } catch {
+    return { ok: false, error: "The payment service returned an invalid response." };
+  }
   if (!response.ok || !payload.ok) {
     return {
       ok: false,
@@ -526,8 +574,9 @@ function Home({ go }: { go: (v: View) => void }) {
             those who <em>seek the truth.</em>
           </h1>
           <p>
-            An autonomous philosophical sub-branch of the <strong className="illuminati-inline">ILLUMINATI</strong>—carrying
-            the unbroken flame of 1776 through knowledge, independent thought, and enlightenment.
+            An autonomous philosophical sub-branch of the{" "}
+            <strong className="illuminati-inline">ILLUMINATI</strong>—carrying the unbroken flame of
+            1776 through knowledge, independent thought, and enlightenment.
           </p>
           <div className="hero-actions">
             <Button onClick={() => go("membership")}>Apply for membership</Button>
@@ -594,8 +643,8 @@ function Home({ go }: { go: (v: View) => void }) {
           <p>
             When the parent Order of the <strong className="illuminati-inline">ILLUMINATI</strong>{" "}
             faced suppression in 1785, our fictional chronicle traces how its speculative scholars
-            reformed as an autonomous sub-branch—entrusted with the Morning Star Codex and the
-            seven degrees of ascent.
+            reformed as an autonomous sub-branch—entrusted with the Morning Star Codex and the seven
+            degrees of ascent.
           </p>
         </div>
         <div className="branch-chronicle">
@@ -603,8 +652,8 @@ function Home({ go }: { go: (v: View) => void }) {
             <span>01 · The Ingolstadt Charter</span>
             <h3>Roots in the 1776 ILLUMINATI</h3>
             <p>
-              While Adam Weishaupt’s historical Bavarian ILLUMINATI challenged dogma in public
-              life, an inner circle allegedly guarded pure philosophical inquiry.
+              While Adam Weishaupt’s historical Bavarian ILLUMINATI challenged dogma in public life,
+              an inner circle allegedly guarded pure philosophical inquiry.
             </p>
           </article>
           <article>
@@ -854,6 +903,8 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
       amountKsh,
       accountReference: checkoutBook.code.replace(/[^A-Za-z0-9-]/g, "").slice(0, 16) || "BOOK",
       transactionDesc: `${checkoutBook.title} (${formatKsh(amountKsh)})`,
+      productType: "archive",
+      productName: checkoutBook.title,
     });
     setSubmitting(false);
     if (!result.ok) {
@@ -930,11 +981,7 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
       {checkoutBook && (
         <div className="checkout-backdrop" role="dialog" aria-modal="true">
           <div className="checkout-modal">
-            <button
-              type="button"
-              className="checkout-close"
-              onClick={() => setCheckoutBook(null)}
-            >
+            <button type="button" className="checkout-close" onClick={() => setCheckoutBook(null)}>
               Close ×
             </button>
             {!stkResult ? (
@@ -967,6 +1014,12 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
                   <span>{stkResult.checkoutRequestId || stkResult.phoneNumber}</span>
                   <strong>{formatKsh(stkResult.amountKsh ?? usdToKsh(checkoutBook.price))}</strong>
                 </div>
+                {stkResult.depositId && <small>Deposit reference: {stkResult.depositId}</small>}
+                {stkResult.trackingWarning && (
+                  <p className="auth-message" role="status">
+                    Payment was initiated, but tracking needs attention: {stkResult.trackingWarning}
+                  </p>
+                )}
                 <Button type="button" onClick={() => setCheckoutBook(null)}>
                   Return to reading room
                 </Button>
@@ -981,6 +1034,11 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
 
 function MembershipPage({ go }: { go: (v: View) => void }) {
   const [selected, setSelected] = useState("The Initiate");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [country, setCountry] = useState("Kenya");
+  const [introduction, setIntroduction] = useState("");
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1003,6 +1061,17 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
       amountKsh: selectedKsh,
       accountReference: `OLA-${selectedTier.mark}`,
       transactionDesc: `${selectedTier.name} Membership (${formatKsh(selectedKsh)})`,
+      productType: "membership",
+      productName: selectedTier.name,
+      customerEmail: email,
+      application: {
+        fullName,
+        email,
+        username,
+        country,
+        introduction,
+        tier: selectedTier.name,
+      },
     });
     setSubmitting(false);
     if (!result.ok) {
@@ -1076,19 +1145,35 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
             <div className="form-grid">
               <label>
                 Full name
-                <input required placeholder="Your full name" />
+                <input
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                />
               </label>
               <label>
                 Email address
-                <input required type="email" placeholder="name@example.com" />
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                />
               </label>
               <label>
                 Username
-                <input required placeholder="Choose a public name" />
+                <input
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Choose a public name"
+                />
               </label>
               <label>
                 Country
-                <select defaultValue="Kenya">
+                <select value={country} onChange={(e) => setCountry(e.target.value)}>
                   <option>Kenya</option>
                   <option>United States</option>
                   <option>United Kingdom</option>
@@ -1099,7 +1184,12 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
             </div>
             <label>
               Personal introduction
-              <textarea placeholder="Tell the council what you seek..." rows={4} />
+              <textarea
+                value={introduction}
+                onChange={(e) => setIntroduction(e.target.value)}
+                placeholder="Tell the council what you seek..."
+                rows={4}
+              />
             </label>
             <label>
               Membership selection
@@ -1143,6 +1233,12 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
               <span>{stkResult.checkoutRequestId || "MakamescoPay STK Push"}</span>
               <strong>{formatKsh(stkResult.amountKsh ?? selectedKsh)}</strong>
             </div>
+            {stkResult.depositId && <small>Deposit reference: {stkResult.depositId}</small>}
+            {stkResult.trackingWarning && (
+              <p className="auth-message" role="status">
+                Payment was initiated, but tracking needs attention: {stkResult.trackingWarning}
+              </p>
+            )}
             <Button onClick={() => go("login")}>Continue to member login</Button>
           </div>
         )}
@@ -1151,7 +1247,101 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
   );
 }
 
-function AuthPage({ register = false, go }: { register?: boolean; go: (v: View) => void }) {
+function AuthPage({
+  register = false,
+  go,
+  afterAuth = "dashboard",
+  onAuthenticated,
+}: {
+  register?: boolean;
+  go: (v: View) => void;
+  afterAuth?: View;
+  onAuthenticated: (user: User) => void;
+}) {
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!supabase) {
+      setError(
+        "Supabase is not configured. Add the public project URL and anon key to your environment.",
+      );
+      return;
+    }
+    if (register && password !== confirmPassword) {
+      setError("The passwords do not match.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (register) {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: fullName, username } },
+        });
+        if (signUpError) throw signUpError;
+        if (data.session && data.user) {
+          onAuthenticated(data.user);
+          go(afterAuth);
+        } else {
+          setNotice("Account created. Check your email to confirm the address, then sign in.");
+        }
+      } else {
+        const { data, error: signInError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (signInError) throw signInError;
+        onAuthenticated(data.user);
+        go(afterAuth);
+      }
+    } catch (authError) {
+      setError(
+        authError instanceof Error ? authError.message : "Unable to complete authentication.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    setError(null);
+    setNotice(null);
+    if (!supabase) {
+      setError(
+        "Supabase is not configured. Add the public project URL and anon key to your environment.",
+      );
+      return;
+    }
+    if (!email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email);
+      if (resetError) {
+        setError(resetError.message);
+        return;
+      }
+      setNotice("If an account exists for that email, a password reset link has been sent.");
+    } catch (resetError) {
+      setError(
+        resetError instanceof Error ? resetError.message : "Unable to send a password reset email.",
+      );
+    }
+  };
+
   return (
     <main className="auth-page">
       <div className="auth-art">
@@ -1179,36 +1369,66 @@ function AuthPage({ register = false, go }: { register?: boolean; go: (v: View) 
               ? "Your identity within the Order begins here."
               : "Present your credentials to continue."}
           </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              go("dashboard");
-            }}
-          >
+          <form onSubmit={handleAuthSubmit}>
             {register && (
               <>
                 <label>
                   Full name
-                  <input required placeholder="Your full name" />
+                  <input
+                    required
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Your full name"
+                  />
                 </label>
                 <label>
                   Username
-                  <input required placeholder="Choose a username" />
+                  <input
+                    required
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Choose a username"
+                  />
                 </label>
               </>
             )}
             <label>
               Email address
-              <input required type="email" placeholder="member@circle.org" />
+              <input
+                required
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="member@circle.org"
+              />
             </label>
             <label>
               Password
-              <input required type="password" placeholder="••••••••••••" />
+              <input
+                required
+                type="password"
+                autoComplete={register ? "new-password" : "current-password"}
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+              />
             </label>
             {register && (
               <label>
                 Confirm password
-                <input required type="password" placeholder="••••••••••••" />
+                <input
+                  required
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                />
               </label>
             )}
             {!register && (
@@ -1217,10 +1437,24 @@ function AuthPage({ register = false, go }: { register?: boolean; go: (v: View) 
                   <input type="checkbox" />
                   <span>Remember me</span>
                 </label>
-                <button type="button">Forgot password?</button>
+                <button type="button" onClick={handlePasswordReset}>
+                  Forgot password?
+                </button>
               </div>
             )}
-            <Button>{register ? "Create account" : "Enter the Circle"}</Button>
+            {error && (
+              <p className="auth-message error" role="alert">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p className="auth-message" role="status">
+                {notice}
+              </p>
+            )}
+            <Button type="submit" disabled={submitting}>
+              {submitting ? "Please wait..." : register ? "Create account" : "Enter the Circle"}
+            </Button>
           </form>
           <div className="auth-switch">
             {register ? "Already initiated?" : "Not yet a member?"}{" "}
@@ -1859,15 +2093,111 @@ function Overview({ setDash }: { setDash: (v: DashboardView) => void }) {
   );
 }
 
-function Dashboard({ go }: { go: (v: View) => void }) {
+function DepositHistory() {
+  const [deposits, setDeposits] = useState<
+    Array<{
+      id: string;
+      product_name: string;
+      amount_kes: number;
+      status: string;
+      provider_checkout_id: string | null;
+      created_at: string;
+    }>
+  >([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) {
+      setError("Supabase is not configured.");
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    void client
+      .from("deposits")
+      .select("id, product_name, amount_kes, status, provider_checkout_id, created_at")
+      .order("created_at", { ascending: false })
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        if (queryError) {
+          setError(queryError.message);
+        } else {
+          setDeposits(data ?? []);
+        }
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <section className="deposit-history">
+      <div className="dash-heading">
+        <div>
+          <span className="eyebrow">Payment activity</span>
+          <h1>Your deposits</h1>
+        </div>
+      </div>
+      {error && (
+        <p className="auth-message error" role="alert">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <p>Loading deposit history...</p>
+      ) : deposits.length === 0 && !error ? (
+        <p>No deposits yet.</p>
+      ) : (
+        <div className="deposit-list">
+          {deposits.map((deposit) => (
+            <article key={deposit.id}>
+              <div>
+                <b>{deposit.product_name}</b>
+                <small>
+                  {new Date(deposit.created_at).toLocaleString()} · Ref {deposit.id.slice(0, 8)}
+                </small>
+              </div>
+              <span>{formatKsh(deposit.amount_kes)}</span>
+              <strong className={`deposit-status ${deposit.status}`}>{deposit.status}</strong>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Dashboard({
+  go,
+  user,
+  onSignOut,
+}: {
+  go: (v: View) => void;
+  user: User;
+  onSignOut: () => void;
+}) {
   const [dash, setDash] = useState<DashboardView>("overview");
   const [mobileNav, setMobileNav] = useState(false);
+  const displayName =
+    typeof user.user_metadata.full_name === "string"
+      ? user.user_metadata.full_name
+      : user.email || "Member";
+  const initials = displayName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
   const nav: [DashboardView, string, string][] = [
     ["overview", "Overview", "⌂"],
     ["community", "Discussions", "◇"],
     ["archives", "The Archives", "▤"],
     ["circles", "Seven Circles", "◎"],
     ["events", "Events", "□"],
+    ["deposits", "Deposits", "$"],
   ];
   return (
     <main className="dashboard">
@@ -1894,14 +2224,15 @@ function Dashboard({ go }: { go: (v: View) => void }) {
         </nav>
         <div className="sidebar-bottom">
           <button>
-            <span className="avatar">AC</span>
+            <span className="avatar">{initials}</span>
             <span>
-              Aurelia Cassian<small>Initiate · III</small>
+              {displayName}
+              <small>{user.email}</small>
             </span>
             <i>•••</i>
           </button>
-          <button onClick={() => go("home")}>
-            ↙ <span>Leave the chamber</span>
+          <button onClick={onSignOut}>
+            ↙ <span>Sign out</span>
           </button>
         </div>
       </aside>
@@ -1916,7 +2247,7 @@ function Dashboard({ go }: { go: (v: View) => void }) {
             <button className="notification">
               ◇<i />
             </button>
-            <span className="avatar">AC</span>
+            <span className="avatar">{initials}</span>
           </div>
         </header>
         <div className="dash-content">
@@ -1925,6 +2256,7 @@ function Dashboard({ go }: { go: (v: View) => void }) {
           {dash === "archives" && <ArchivesPage privateMode />}
           {dash === "circles" && <Circles />}
           {dash === "events" && <Events />}
+          {dash === "deposits" && <DepositHistory />}
         </div>
       </section>
     </main>
@@ -1969,34 +2301,154 @@ const INVITATION_DELAY_MS = 5000;
 export default function App() {
   const [view, setView] = useState<View>(() => {
     const path = window.location.pathname.replace(/^\/|\/$/g, "");
-    return ["home", "order", "philosophy", "archives", "legacy", "membership", "login", "register", "dashboard", "admin"].includes(path)
-      ? (path || "home") as View
-      : "home";
+    const validViews: View[] = [
+      "home",
+      "order",
+      "philosophy",
+      "archives",
+      "legacy",
+      "membership",
+      "login",
+      "register",
+      "dashboard",
+      "admin",
+    ];
+    return validViews.includes(path as View) ? ((path || "home") as View) : "home";
   });
-    const [popupOpen, setPopupOpen] = useState(false);
-    const [popupVariant, setPopupVariant] = useState<PopupVariant>("main");
-    const viewRef = useRef<View>("home");
-    const popupOpenRef = useRef(false);
-    const dismissedThisSessionRef = useRef(false);
-    const mainShownThisSessionRef = useRef(false);
-    const exitShownThisSessionRef = useRef(false);
-    const timerRef = useRef<number | null>(null);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [profileRole, setProfileRole] = useState<string | null>(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [popupVariant, setPopupVariant] = useState<PopupVariant>("main");
+  const viewRef = useRef<View>("home");
+  const popupOpenRef = useRef(false);
+  const dismissedThisSessionRef = useRef(false);
+  const mainShownThisSessionRef = useRef(false);
+  const exitShownThisSessionRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
 
-    viewRef.current = view;
-    popupOpenRef.current = popupOpen;
+  const loadProfileRole = useCallback(async (userId: string) => {
+    if (!supabase) {
+      setProfileRole(null);
+      setProfileReady(true);
+      return;
+    }
+    setProfileReady(false);
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) {
+      console.error("Unable to load the signed-in user's profile role:", error);
+      setProfileRole(null);
+    } else {
+      setProfileRole(data?.role ?? null);
+    }
+    setProfileReady(true);
+  }, []);
 
-    const go = useCallback((next: View) => {
-      setView(next);
-      window.history.pushState({}, "", next === "home" ? "/" : `/${next}`);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+  const onAuthenticated = useCallback(
+    (user: User) => {
+      setAuthUser(user);
+      setAuthReady(true);
+      void loadProfileRole(user.id);
+    },
+    [loadProfileRole],
+  );
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) {
+      setAuthReady(true);
+      setProfileReady(true);
+      return;
+    }
+
+    let active = true;
+    let profileRequest = 0;
+    const applyUser = (user: User | null) => {
+      if (!active) return;
+      setAuthUser(user);
+      setAuthReady(true);
+      if (!user) {
+        profileRequest += 1;
+        setProfileRole(null);
+        setProfileReady(true);
+        return;
+      }
+
+      const requestId = ++profileRequest;
+      setProfileReady(false);
+      void client
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (!active || requestId !== profileRequest) return;
+          if (error) {
+            console.error("Unable to load the signed-in user's profile role:", error);
+            setProfileRole(null);
+          } else {
+            setProfileRole(data?.role ?? null);
+          }
+          setProfileReady(true);
+        });
+    };
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      applyUser(session?.user ?? null);
+    });
+    void client.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Unable to restore the Supabase session:", error);
+          applyUser(null);
+          return;
+        }
+        applyUser(data.session?.user ?? null);
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to restore the Supabase session:", error);
+        applyUser(null);
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  viewRef.current = view;
+  popupOpenRef.current = popupOpen;
+
+  const go = useCallback((next: View) => {
+    setView(next);
+    window.history.pushState({}, "", next === "home" ? "/" : `/${next}`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   useEffect(() => {
     const handlePopState = () => {
       const path = window.location.pathname.replace(/^\/|\/$/g, "");
-      setView((["home", "order", "philosophy", "archives", "legacy", "membership", "login", "register", "dashboard", "admin"].includes(path)
-        ? (path || "home")
-        : "home") as View);
+      const validViews: View[] = [
+        "home",
+        "order",
+        "philosophy",
+        "archives",
+        "legacy",
+        "membership",
+        "login",
+        "register",
+        "dashboard",
+        "admin",
+      ];
+      setView(validViews.includes(path as View) ? ((path || "home") as View) : "home");
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -2099,13 +2551,64 @@ export default function App() {
     [finalizePopupClose, go],
   );
 
+  const handleSignOut = useCallback(async () => {
+    if (!supabase) {
+      go("home");
+      return;
+    }
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      window.alert(`Unable to sign out: ${error.message}`);
+      return;
+    }
+    go("home");
+  }, [go]);
+
   let pageContent: React.ReactNode;
   if (view === "login" || view === "register") {
-    pageContent = <AuthPage register={view === "register"} go={go} />;
+    pageContent = (
+      <AuthPage register={view === "register"} go={go} onAuthenticated={onAuthenticated} />
+    );
   } else if (view === "dashboard") {
-    pageContent = <Dashboard go={go} />;
+    if (!authReady) {
+      pageContent = (
+        <main className="auth-page">
+          <div className="auth-panel">Restoring session...</div>
+        </main>
+      );
+    } else if (!authUser) {
+      pageContent = <AuthPage go={go} onAuthenticated={onAuthenticated} />;
+    } else {
+      pageContent = <Dashboard go={go} user={authUser} onSignOut={handleSignOut} />;
+    }
   } else if (view === "admin") {
-    pageContent = <Admin onExit={() => go("home")} />;
+    if (!authReady || (authUser && !profileReady)) {
+      pageContent = (
+        <main className="auth-page">
+          <div className="auth-panel">Verifying administration access...</div>
+        </main>
+      );
+    } else if (!authUser) {
+      pageContent = <AuthPage go={go} afterAuth="admin" onAuthenticated={onAuthenticated} />;
+    } else if (profileRole !== "admin") {
+      pageContent = (
+        <main className="auth-page">
+          <div className="auth-panel">
+            <div className="auth-form">
+              <span className="eyebrow">Access restricted</span>
+              <h2>Administrator access required.</h2>
+              <p>Your account does not have the administrator role.</p>
+              <Button onClick={() => go("dashboard")}>Return to member area</Button>
+              <button className="admin-access-link" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </div>
+          </div>
+        </main>
+      );
+    } else {
+      pageContent = <Admin onExit={() => go("home")} />;
+    }
   } else {
     pageContent = (
       <div className="site">
