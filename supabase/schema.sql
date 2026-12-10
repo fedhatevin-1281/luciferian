@@ -21,11 +21,19 @@ create table if not exists public.membership_applications (
   country text not null,
   introduction text not null default '',
   selected_tier text not null,
+  provider_checkout_id text,
   status text not null default 'pending_payment'
     check (status in ('pending_payment', 'payment_failed', 'submitted', 'approved', 'rejected')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.membership_applications
+  add column if not exists provider_checkout_id text;
+
+create unique index if not exists membership_applications_provider_checkout_idx
+  on public.membership_applications (provider_checkout_id)
+  where provider_checkout_id is not null;
 
 create table if not exists public.deposits (
   id uuid primary key default gen_random_uuid(),

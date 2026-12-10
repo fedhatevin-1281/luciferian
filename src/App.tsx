@@ -99,17 +99,22 @@ function normalizeKenyanPhone(raw: string): string | null {
 
 type StkPushResult = {
   ok: boolean;
+  status?: "pending" | "completed" | "failed" | "cancelled";
+  saved?: boolean;
+  retryable?: boolean;
+  reference?: string;
   phoneNumber?: string;
   amountKsh?: number;
   accountReference?: string;
   checkoutRequestId?: string;
   depositId?: string;
+  applicationId?: string | null;
+  receipt?: string | null;
   message?: string;
-  trackingWarning?: string;
   error?: string;
 };
 
-async function sendMpesaStkPush(params: {
+type StkPushParams = {
   phoneNumber: string;
   amountKsh: number;
   accountReference: string;
@@ -125,38 +130,41 @@ async function sendMpesaStkPush(params: {
     introduction: string;
     tier: string;
   };
-}): Promise<StkPushResult> {
-  let accessToken: string | undefined;
+};
+
+type PendingMpesaPayment = {
+  reference: string;
+  params: StkPushParams;
+};
+
+function paymentBody(params: StkPushParams) {
+  return {
+    phoneNumber: params.phoneNumber,
+    amount: params.amountKsh,
+    accountReference: params.accountReference,
+    transactionDesc: params.transactionDesc,
+    productType: params.productType,
+    productName: params.productName,
+    customerEmail: params.customerEmail,
+    application: params.application,
+  };
+}
+
+async function readPaymentResponse(response: Response): Promise<StkPushResult> {
   try {
-    const { data, error } = supabase
-      ? await supabase.auth.getSession()
-      : { data: { session: null }, error: null };
-    if (error) {
-      return { ok: false, error: `Unable to read your Supabase session: ${error.message}` };
-    }
-    accessToken = data.session?.access_token;
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "Unable to read your Supabase session.",
-    };
+    return (await response.json()) as StkPushResult;
+  } catch {
+    return { ok: false, error: "The payment service returned an invalid response." };
   }
+}
+
+async function createMpesaStkPush(params: StkPushParams): Promise<StkPushResult> {
   let response: Response;
   try {
-    response = await fetch("/api/mpesa/stkpush", {
+    response = await fetch("/api/mpesa/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        phoneNumber: params.phoneNumber,
-        amount: params.amountKsh,
-        accountReference: params.accountReference,
-        transactionDesc: params.transactionDesc,
-        productType: params.productType,
-        productName: params.productName,
-        customerEmail: params.customerEmail,
-        accessToken,
-        application: params.application,
-      }),
+      body: JSON.stringify(paymentBody(params)),
     });
   } catch (error) {
     return {
@@ -164,12 +172,7 @@ async function sendMpesaStkPush(params: {
       error: error instanceof Error ? error.message : "Unable to reach the payment service.",
     };
   }
-  let payload: StkPushResult;
-  try {
-    payload = (await response.json()) as StkPushResult;
-  } catch {
-    return { ok: false, error: "The payment service returned an invalid response." };
-  }
+  const payload = await readPaymentResponse(response);
   if (!response.ok || !payload.ok) {
     return {
       ok: false,
@@ -177,6 +180,115 @@ async function sendMpesaStkPush(params: {
     };
   }
   return payload;
+}
+
+async function checkMpesaPaymentStatus(
+  params: StkPushParams,
+  reference: string,
+): Promise<StkPushResult> {
+  let accessToken: string | undefined;
+  try {
+    const { data, error } = supabase
+      ? await supabase.auth.getSession()
+      : { data: { session: null }, error: null };
+    if (error) {
+      return {
+        ok: false,
+        status: "pending",
+        error: `Unable to read your session: ${error.message}`,
+      };
+    }
+    accessToken = data.session?.access_token;
+  } catch (error) {
+    return {
+      ok: false,
+      status: "pending",
+      error: error instanceof Error ? error.message : "Unable to read your session.",
+    };
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`/api/mpesa/status?reference=${encodeURIComponent(reference)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...paymentBody(params), accessToken }),
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      status: "pending",
+      reference,
+      error: error instanceof Error ? error.message : "Unable to check payment status.",
+    };
+  }
+
+  const payload = await readPaymentResponse(response);
+  if (!response.ok || !payload.ok) {
+    return {
+      ...payload,
+      ok: false,
+      status: payload.status ?? "pending",
+      reference,
+      error: payload.error || `Payment status check failed (HTTP ${response.status}).`,
+    };
+  }
+  return { ...payload, reference };
+}
+
+async function pollMpesaPayment(
+  pending: PendingMpesaPayment,
+  onUpdate: (result: StkPushResult) => void,
+): Promise<StkPushResult> {
+  const checkoutDetails: Partial<StkPushResult> = {
+    reference: pending.reference,
+    checkoutRequestId: pending.reference,
+    phoneNumber: pending.params.phoneNumber,
+    amountKsh: pending.params.amountKsh,
+    accountReference: pending.params.accountReference,
+  };
+  let latest: StkPushResult = {
+    ok: true,
+    status: "pending",
+    ...checkoutDetails,
+    message: "Complete the STK Push prompt and keep this page open until payment is confirmed.",
+  };
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await new Promise((resolve) => window.setTimeout(resolve, 3000));
+    const result = {
+      ...checkoutDetails,
+      ...(await checkMpesaPaymentStatus(pending.params, pending.reference)),
+    };
+    onUpdate(result);
+    if (result.status === "completed" && result.saved) return result;
+    if (result.status === "failed" || result.status === "cancelled") return result;
+    if (result.status === "completed" && result.retryable === false) return result;
+    if (!result.ok && result.status !== "completed") {
+      return {
+        ...latest,
+        error: result.error || "Unable to check payment status. You can try again.",
+      };
+    }
+    latest = result;
+  }
+
+  if (latest.status === "completed" && !latest.saved) {
+    return {
+      ...latest,
+      ok: false,
+      error:
+        latest.error ||
+        "Payment is complete, but records are not saved yet. Keep the reference and retry the status check.",
+    };
+  }
+  return {
+    ...latest,
+    ok: true,
+    status: "pending",
+    message:
+      "Payment is still pending. Keep this page open; complete the phone prompt and check status again.",
+  };
 }
 
 const tiers = [
@@ -872,6 +984,8 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stkResult, setStkResult] = useState<StkPushResult | null>(null);
+  const [pendingPayment, setPendingPayment] = useState<PendingMpesaPayment | null>(null);
+  const [checkingPayment, setCheckingPayment] = useState(false);
 
   const bookPrices = useMemo(() => buildBookPrices(archiveItems.length), []);
   const pricedItems = archiveItems.map((book, idx) => ({
@@ -885,6 +999,22 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
     setCheckoutBook(book);
     setError(null);
     setStkResult(null);
+    setPendingPayment(null);
+  };
+
+  const checkPaymentStatus = async (pending = pendingPayment) => {
+    if (!pending) return;
+    setCheckingPayment(true);
+    const result = await pollMpesaPayment(pending, setStkResult);
+    setStkResult(result);
+    setCheckingPayment(false);
+    if (
+      (result.status === "completed" && result.saved) ||
+      result.status === "failed" ||
+      result.status === "cancelled"
+    ) {
+      setPendingPayment(null);
+    }
   };
 
   const handleBookCheckout = async (e: React.FormEvent) => {
@@ -898,20 +1028,24 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
     const amountKsh = usdToKsh(checkoutBook.price);
     setSubmitting(true);
     setError(null);
-    const result = await sendMpesaStkPush({
+    const params: StkPushParams = {
       phoneNumber: normalized,
       amountKsh,
       accountReference: checkoutBook.code.replace(/[^A-Za-z0-9-]/g, "").slice(0, 16) || "BOOK",
       transactionDesc: `${checkoutBook.title} (${formatKsh(amountKsh)})`,
       productType: "archive",
       productName: checkoutBook.title,
-    });
+    };
+    const created = await createMpesaStkPush(params);
     setSubmitting(false);
-    if (!result.ok) {
-      setError(result.error || "Failed to initiate M-Pesa STK Push.");
+    if (!created.ok || !created.reference) {
+      setError(created.error || "Failed to initiate M-Pesa STK Push.");
       return;
     }
-    setStkResult(result);
+    const pending = { reference: created.reference, params };
+    setPendingPayment(pending);
+    setStkResult(created);
+    await checkPaymentStatus(pending);
   };
 
   return (
@@ -1007,22 +1141,55 @@ function ArchivesPage({ privateMode = false }: { privateMode?: boolean }) {
             ) : (
               <div className="confirmation">
                 <Emblem />
-                <span className="eyebrow">M-Pesa STK Push sent</span>
-                <h2>Enter your M-Pesa PIN.</h2>
-                <p>{stkResult.message}</p>
+                <span className="eyebrow">
+                  {stkResult.status === "completed" && stkResult.saved
+                    ? "Payment completed"
+                    : "M-Pesa STK Push"}
+                </span>
+                <h2>
+                  {stkResult.status === "completed" && stkResult.saved
+                    ? "Payment received."
+                    : stkResult.status === "completed"
+                      ? "Payment completed; records need attention."
+                      : stkResult.status === "failed" || stkResult.status === "cancelled"
+                        ? "Payment not completed."
+                        : "Complete payment on your phone."}
+                </h2>
+                <p>{stkResult.error || stkResult.message}</p>
                 <div>
-                  <span>{stkResult.checkoutRequestId || stkResult.phoneNumber}</span>
+                  <span>{stkResult.reference || stkResult.phoneNumber}</span>
                   <strong>{formatKsh(stkResult.amountKsh ?? usdToKsh(checkoutBook.price))}</strong>
                 </div>
                 {stkResult.depositId && <small>Deposit reference: {stkResult.depositId}</small>}
-                {stkResult.trackingWarning && (
-                  <p className="auth-message" role="status">
-                    Payment was initiated, but tracking needs attention: {stkResult.trackingWarning}
-                  </p>
+                {pendingPayment ? (
+                  <Button
+                    type="button"
+                    disabled={checkingPayment}
+                    onClick={() => void checkPaymentStatus()}
+                  >
+                    {checkingPayment ? "Checking payment..." : "Check payment status"}
+                  </Button>
+                ) : stkResult.status === "failed" || stkResult.status === "cancelled" ? (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setStkResult(null);
+                      setPendingPayment(null);
+                    }}
+                  >
+                    Try another payment
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setStkResult(null);
+                      setCheckoutBook(null);
+                    }}
+                  >
+                    Return to reading room
+                  </Button>
                 )}
-                <Button type="button" onClick={() => setCheckoutBook(null)}>
-                  Return to reading room
-                </Button>
               </div>
             )}
           </div>
@@ -1043,9 +1210,26 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stkResult, setStkResult] = useState<StkPushResult | null>(null);
+  const [pendingPayment, setPendingPayment] = useState<PendingMpesaPayment | null>(null);
+  const [checkingPayment, setCheckingPayment] = useState(false);
 
   const selectedTier = tiers.find((t) => t.name === selected) ?? tiers[1];
   const selectedKsh = usdToKsh(selectedTier.usd);
+
+  const checkPaymentStatus = async (pending = pendingPayment) => {
+    if (!pending) return;
+    setCheckingPayment(true);
+    const result = await pollMpesaPayment(pending, setStkResult);
+    setStkResult(result);
+    setCheckingPayment(false);
+    if (
+      (result.status === "completed" && result.saved) ||
+      result.status === "failed" ||
+      result.status === "cancelled"
+    ) {
+      setPendingPayment(null);
+    }
+  };
 
   const handleMembershipCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1056,7 +1240,7 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
     }
     setSubmitting(true);
     setError(null);
-    const result = await sendMpesaStkPush({
+    const params: StkPushParams = {
       phoneNumber: normalized,
       amountKsh: selectedKsh,
       accountReference: `OLA-${selectedTier.mark}`,
@@ -1072,13 +1256,17 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
         introduction,
         tier: selectedTier.name,
       },
-    });
+    };
+    const created = await createMpesaStkPush(params);
     setSubmitting(false);
-    if (!result.ok) {
-      setError(result.error || "Failed to initiate M-Pesa STK Push.");
+    if (!created.ok || !created.reference) {
+      setError(created.error || "Failed to initiate M-Pesa STK Push.");
       return;
     }
-    setStkResult(result);
+    const pending = { reference: created.reference, params };
+    setPendingPayment(pending);
+    setStkResult(created);
+    await checkPaymentStatus(pending);
   };
 
   return (
@@ -1224,22 +1412,45 @@ function MembershipPage({ go }: { go: (v: View) => void }) {
         ) : (
           <div className="confirmation">
             <Emblem />
-            <span className="eyebrow">M-Pesa STK Push sent</span>
-            <h2>Complete payment on your phone.</h2>
+            <span className="eyebrow">
+              {stkResult.status === "completed" && stkResult.saved
+                ? "Payment completed"
+                : "M-Pesa STK Push"}
+            </span>
+            <h2>
+              {stkResult.status === "completed" && stkResult.saved
+                ? "Payment received."
+                : stkResult.status === "completed"
+                  ? "Payment completed; records need attention."
+                  : stkResult.status === "failed" || stkResult.status === "cancelled"
+                    ? "Payment not completed."
+                    : "Complete payment on your phone."}
+            </h2>
             <p>
-              {stkResult.message} Request for {selected} ({stkResult.phoneNumber}).
+              {stkResult.error || stkResult.message} Request for {selected} ({stkResult.phoneNumber}
+              ).
             </p>
             <div>
-              <span>{stkResult.checkoutRequestId || "MakamescoPay STK Push"}</span>
+              <span>{stkResult.reference || "MakamescoPay STK Push"}</span>
               <strong>{formatKsh(stkResult.amountKsh ?? selectedKsh)}</strong>
             </div>
             {stkResult.depositId && <small>Deposit reference: {stkResult.depositId}</small>}
-            {stkResult.trackingWarning && (
-              <p className="auth-message" role="status">
-                Payment was initiated, but tracking needs attention: {stkResult.trackingWarning}
-              </p>
+            {pendingPayment ? (
+              <Button disabled={checkingPayment} onClick={() => void checkPaymentStatus()}>
+                {checkingPayment ? "Checking payment..." : "Check payment status"}
+              </Button>
+            ) : stkResult.status === "failed" || stkResult.status === "cancelled" ? (
+              <Button
+                onClick={() => {
+                  setStkResult(null);
+                  setPendingPayment(null);
+                }}
+              >
+                Try another payment
+              </Button>
+            ) : (
+              <Button onClick={() => go("login")}>Continue to member login</Button>
             )}
-            <Button onClick={() => go("login")}>Continue to member login</Button>
           </div>
         )}
       </section>
