@@ -14,22 +14,65 @@ export type SupabaseConfig = NonNullable<ReturnType<typeof getSupabaseConfig>>;
 
 export class SupabaseAuthConnectionError extends Error {}
 
+function logSupabaseFetchFailure(
+  baseUrl: string,
+  endpoint: string,
+  method: string,
+  error: unknown,
+) {
+  let host = "unparseable Supabase URL";
+  try {
+    host = new URL(baseUrl).host;
+  } catch {
+    host = "unparseable Supabase URL";
+  }
+
+  const details: Record<string, string> = {
+    host,
+    endpoint,
+    method,
+    errorName: error instanceof Error ? error.name : "UnknownError",
+    errorMessage: error instanceof Error ? error.message : String(error),
+  };
+  const cause = error instanceof Error ? Reflect.get(error, "cause") : undefined;
+  if (cause instanceof Error) {
+    details.causeName = cause.name;
+    details.causeMessage = cause.message;
+  }
+  if (
+    typeof cause === "object" &&
+    cause !== null &&
+    "code" in cause &&
+    typeof cause.code === "string"
+  ) {
+    details.causeCode = cause.code;
+  }
+
+  console.error("Supabase request failed before receiving a response.", details);
+}
+
 export async function supabaseRest<T>(
   config: SupabaseConfig,
   path: string,
   method: "GET" | "POST" | "PATCH",
   payload?: Record<string, unknown>,
 ): Promise<T> {
-  const response = await fetch(`${config.url}/rest/v1/${path}`, {
-    method,
-    headers: {
-      apikey: config.secretKey,
-      Authorization: `Bearer ${config.secretKey}`,
-      "Content-Type": "application/json",
-      Prefer: "return=representation",
-    },
-    ...(payload ? { body: JSON.stringify(payload) } : {}),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${config.url}/rest/v1/${path}`, {
+      method,
+      headers: {
+        apikey: config.secretKey,
+        Authorization: `Bearer ${config.secretKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      },
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    });
+  } catch (error) {
+    logSupabaseFetchFailure(config.url, "/rest/v1", method, error);
+    throw error;
+  }
   const text = await response.text();
   if (!response.ok) {
     throw new Error(`Supabase database request failed (HTTP ${response.status}): ${text}`);
@@ -51,6 +94,7 @@ export async function getAuthenticatedUserId(
       },
     });
   } catch (error) {
+    logSupabaseFetchFailure(config.url, "/auth/v1/user", "GET", error);
     throw new SupabaseAuthConnectionError(
       error instanceof Error
         ? `Unable to reach Supabase Auth: ${error.message}`
