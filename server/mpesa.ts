@@ -178,7 +178,13 @@ export function normalizePhoneNumber(input: unknown): string | null {
 }
 
 export function getMakamescoPayApiUrl(): string {
-  return process.env.MAKAMESCOPAY_API_URL?.trim() || DEFAULT_MAKAMESCOPAY_URL;
+  const configuredUrl = process.env.MAKAMESCOPAY_API_URL?.trim();
+  if (!configuredUrl) return DEFAULT_MAKAMESCOPAY_URL;
+
+  return configuredUrl.replace(
+    /^https:\/\/mpesa\.makamescopay\.com(?=\/|$)/i,
+    "https://makamescopay.com",
+  );
 }
 
 export function getMakamescoPayStatusUrl(apiUrl: string, reference: string): string {
