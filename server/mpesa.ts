@@ -27,7 +27,7 @@ export type ValidatedPayment = {
   application: MembershipApplicationInput | null;
 };
 
-export const DEFAULT_MAKAMESCOPAY_URL = "https://mpesa.makamescopay.com/api/payments/stkpush";
+export const DEFAULT_MAKAMESCOPAY_URL = "https://makamescopay.com/api/payments/stkpush";
 
 export function sendJson(res: ApiResponse, statusCode: number, payload: Record<string, unknown>) {
   if (typeof res.status === "function" && typeof res.json === "function") {

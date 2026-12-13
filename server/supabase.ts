@@ -59,14 +59,18 @@ export async function supabaseRest<T>(
 ): Promise<T> {
   let response: Response;
   try {
+    const headers: Record<string, string> = {
+      apikey: config.secretKey,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    };
+    if (!config.secretKey.startsWith("sb_secret_")) {
+      headers.Authorization = `Bearer ${config.secretKey}`;
+    }
+
     response = await fetch(`${config.url}/rest/v1/${path}`, {
       method,
-      headers: {
-        apikey: config.secretKey,
-        Authorization: `Bearer ${config.secretKey}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
+      headers,
       ...(payload ? { body: JSON.stringify(payload) } : {}),
     });
   } catch (error) {
